@@ -21,6 +21,13 @@ JUMP_TABLES = {}
 NONLOCAL_JUMPS = []
 NORETURN_IMPORTS = ['ExitProcess', 'ExitThread', 'TerminateProcess', 'FatalExit', 'FatalAppExitA']
 
+# the C runtime linked into each module has its own copies of the exception handlers, which no import
+# names: Matrix.exe's __CxxFrameHandler (61 tables) and _except_handler3 (26), and _except_handler3 of
+# DivxMediaLib.dll (6), DivxDecoder.dll (7) and FileParser.dll (7) [verified: the toolkit's
+# eh.unnamed_handlers over the four files]
+CXX_FRAME_HANDLERS = [0x8aa21c]
+SEH_HANDLERS = [0x8acf6c, 0x10006700, 0x10054784, 0x100974b8]
+
 MEM_OVERRIDES = {}
 
 # Functions the runtime may hook (hook_<name>, run at the function's entry; returns 1 if it did

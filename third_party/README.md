@@ -8,7 +8,10 @@ antistatic/; build SDL3 and DXVK here.
 - dxvk-native/ : DXVK 3.1.1 (zlib licence), github.com/doitsujin/dxvk (git clone --recursive
   --branch v3.1.1), built and installed with the toolkit's script and this port's patch set:
     antistatic/tools/d3d9/build_dxvk.sh --src <dxvk> --sdl3 third_party/sdl3 \
-        --prefix third_party/dxvk-native --patches soft-shadows
+        --prefix third_party/dxvk-native --patches "soft-shadows shader-cache"
 - dr_libs/dr_flac.h : dr_flac 0.12.42 by David Reid (public domain or MIT-0), committed.
 
 `make` copies the two libraries into build/lib beside the program.
+
+antistatic-msaa-backbuffer.patch is the toolkit's anti-aliasing for a game that draws into the back buffer. The
+Makefile puts it into the submodule until the pinned release has it (v0.2.71).

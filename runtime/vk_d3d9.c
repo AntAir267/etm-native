@@ -1,6 +1,6 @@
 /* Our own Vulkan renderer: the Direct3D 9 the game uses (VULKAN.md 2.1), as host COM objects with
    Direct3D's vtables, so the generated wrappers, d3d9.c, d3d9_msaa.c and the shots call these exactly
-   as they called DXVK's. Brought over from larush-native's renderer (its round 4, 2026-10-28) on
+   as they called DXVK's. Brought over from the L.A. Rush port's renderer (its round 4, 2026-10-28) on
    2026-10-29; its native passes (bloom, AO) left out, Enter the Matrix has none.
    - IDirect3D9: the answers DXVK 3.1.1 gives (its caps, adapter identity, format and multisample
      checks, mode list: ETM_DUMP_CAPS compares them), so the game takes the same paths under both
@@ -434,7 +434,7 @@ static uint32_t dirty_samp = ~0u;
    The state's slots (textures, streams, indices, declaration, shaders) hold no reference: a bind
    touches only the slot, never the object (thousands of binds a frame over ~27,000 objects
    scattered in memory: round 1's atomic reference counts on their cold cache lines were 0.4 ms of
-   the game thread a frame on the Win Max). Direct3D keeps an object the program releases alive
+   the game thread a frame on a Radeon APU). Direct3D keeps an object the program releases alive
    while it is bound: such an object waits in `zombies` until no slot holds it (state blocks and
    the targets still count references: iref). */
 static VkObj **zombies;
@@ -1543,7 +1543,7 @@ static VkPipeline make_pipeline(const PipeKey *k, const D3DVERTEXELEMENT9 *el, i
    it was; worker: only made if nobody has asked for it yet */
 /* A pipeline first needed in play is made by a thread of its own and its draws are left out until it is
    there, for a few frames at most: made on the game thread it stops the game for its 70 to 90 ms, a hitch
-   each time new materials come into view (Ant's log, 2026-10-30). In test runs and the front end the
+   each time new materials come into view (a player's log, 2026-10-30). In test runs and the front end the
    game thread makes it and waits, as before: the frames are compared, and a menu mustn't flicker. */
 extern int deterministic;
 extern int game_front_end(void);
@@ -1639,6 +1639,7 @@ static VkPipeline pipeline(const PipeKey *k, const D3DVERTEXELEMENT9 *el, int ne
 #define PLIST_MAGIC "ETVKPL01"
 typedef struct { PipeKey k; uint32_t nel; D3DVERTEXELEMENT9 el[32]; } ListEnt;
 static ListEnt *plist;
+static int plist_cap, plist_shipped;
 static int nplist, plist_next, nworkers, workers_done;
 static double workers_t0;
 
@@ -1661,27 +1662,102 @@ static void *pipe_worker(void *arg)
     return NULL;
 }
 
+/* a listed key as this run will ask for it: the back buffer's passes (the only ones in its format; the
+   game's own targets are X8R8G8B8) are drawn at option antialiasing's samples, the screen-coordinate
+   vertices with every sample at the pixel's centre (the toolkit's PORT_D3D9_MSAA_BACKBUFFER), so a
+   list made at one setting, or before there was any, serves them all */
+static void key_samples(PipeKey *k, uint32_t nel, const D3DVERTEXELEMENT9 *el)
+{
+    extern const char *const d3d9_antialiasing_default;
+    int n = atoi(option_str("antialiasing", d3d9_antialiasing_default)), rhw = 0;
+    if (k->rtfmt != D3DFMT_A8R8G8B8) return;
+    if (n != 2 && n != 4 && n != 8) n = 1;
+    for (uint32_t i = 0; i < nel; i++) rhw |= el[i].Usage == D3DDECLUSAGE_POSITIONT;
+    k->samples = (uint8_t)n;
+    k->center = n > 1 && rhw && R.sample_locations && (R.sample_location_counts & (uint32_t)n);
+}
+
+static void plist_add(PipeKey *k, uint32_t nel, const D3DVERTEXELEMENT9 *el)
+{
+    if (nel > 31) return;
+    key_samples(k, nel, el);
+    for (int i = 0; i < nplist; i++)
+        if (!memcmp(&plist[i].k, k, sizeof *k)) return;
+    if (nplist >= PCAP / 2) return;
+    if (nplist == plist_cap) {
+        plist_cap = plist_cap ? plist_cap * 2 : 256;
+        plist = realloc(plist, sizeof *plist * (size_t)plist_cap);
+    }
+    ListEnt *e = &plist[nplist++];
+    e->k = *k;
+    e->nel = nel;
+    memcpy(e->el, el, sizeof *el * nel);
+}
+
+/* the built-in list (data/vk_pipelines.txt, made by the toolkit's tools/vk9/vk_plist.py from test runs'
+   vk_pipelines.bin over all levels, and a C string by its plist2h.py): what the game was seen to need, so a
+   first visit to a place finds its pipelines made. A header line "keysize N", then one line per pipeline, the
+   key's bytes in hex, a space, the declaration's elements' in hex (after the toolkit's runtime/vk9).
+   ETM_VK_PLIST_BUILTIN=0: not used (for making the list again) */
+#include "vk_plist.h"
+static int hexbytes(const char *s, uint8_t *out, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        unsigned v;
+        if (sscanf(s + 2 * i, "%2x", &v) != 1) return 0;
+        out[i] = (uint8_t)v;
+    }
+    return 1;
+}
+static void plist_builtin(void)
+{
+    const char *s = vk_plist_text;
+    unsigned keysize = 0;
+    if (sscanf(s, "keysize %u", &keysize) != 1 || keysize != sizeof(PipeKey)) {
+        if (keysize) LOG(LOG_ALWAYS, "vulkan renderer: the built-in pipeline list is for another key (%u bytes, now %zu): not used",
+                         keysize, sizeof(PipeKey));
+        return;
+    }
+    for (s = strchr(s, '\n'); s && s[1]; s = strchr(s + 1, '\n')) {
+        const char *l = s + 1, *sp = strchr(l, ' '), *nl = strchr(l, '\n');
+        if (!sp || (nl && sp > nl) || (size_t)(sp - l) != 2 * sizeof(PipeKey)) continue;
+        size_t elen = (size_t)((nl ? nl : sp + strlen(sp)) - (sp + 1));
+        PipeKey k;
+        D3DVERTEXELEMENT9 el[32];
+        uint32_t nel = (uint32_t)(elen / (2 * sizeof *el));
+        if (elen % (2 * sizeof *el) || nel > 31 || !hexbytes(l, (uint8_t *)&k, sizeof k) ||
+            !hexbytes(sp + 1, (uint8_t *)el, sizeof *el * nel))
+            continue;
+        plist_add(&k, nel, el);
+        plist_shipped++;
+    }
+}
+
 /* at the device's creation: the listed pipelines made by worker threads */
 static void pipes_preload(void)
 {
     char path[1200];
     snprintf(path, sizeof path, "%s/vk_pipelines.bin", user_dir);
     FILE *f = fopen(path, "rb");
-    if (!f) return;
-    char magic[8];
-    uint32_t keysize = 0, n = 0;
-    if (fread(magic, 8, 1, f) == 1 && !memcmp(magic, PLIST_MAGIC, 8) && fread(&keysize, 4, 1, f) == 1 &&
-        keysize == sizeof(PipeKey) && fread(&n, 4, 1, f) == 1 && n <= PCAP) {
-        plist = calloc(n ? n : 1, sizeof *plist);
-        for (uint32_t i = 0; i < n; i++) {
-            ListEnt *e = &plist[nplist];
-            if (fread(&e->k, sizeof e->k, 1, f) != 1 || fread(&e->nel, 4, 1, f) != 1 || e->nel > 31 ||
-                fread(e->el, sizeof *e->el, e->nel, f) != e->nel)
-                break;
-            nplist++;
-        }
+    int nuser = 0;
+    if (f) {
+        char magic[8];
+        uint32_t keysize = 0, n = 0;
+        if (fread(magic, 8, 1, f) == 1 && !memcmp(magic, PLIST_MAGIC, 8) && fread(&keysize, 4, 1, f) == 1 &&
+            keysize == sizeof(PipeKey) && fread(&n, 4, 1, f) == 1 && n <= PCAP)
+            for (uint32_t i = 0; i < n; i++) {
+                PipeKey k;
+                uint32_t nel;
+                D3DVERTEXELEMENT9 el[32];
+                if (fread(&k, sizeof k, 1, f) != 1 || fread(&nel, 4, 1, f) != 1 || nel > 31 || fread(el, sizeof *el, nel, f) != nel)
+                    break;
+                plist_add(&k, nel, el);
+                nuser++;
+            }
+        fclose(f);
     }
-    fclose(f);
+    const char *off = getenv("ETM_VK_PLIST_BUILTIN");
+    if (!(off && *off == '0')) plist_builtin();
     pipes_listed = nplist;
     if (!nplist) return;
     long cpus = sysconf(_SC_NPROCESSORS_ONLN);
@@ -1692,7 +1768,8 @@ static void pipes_preload(void)
         pthread_t th;
         if (pthread_create(&th, NULL, pipe_worker, NULL) == 0) pthread_detach(th);
     }
-    LOG(LOG_ALWAYS, "vulkan renderer: %d pipelines listed from the last runs, made by %d worker threads", nplist, nt);
+    LOG(LOG_ALWAYS, "vulkan renderer: %d pipelines listed (%d from the last runs, %d built in), made by %d worker threads",
+        nplist, nuser, plist_shipped, nt);
 }
 
 /* the list and the driver's cache data written (a thread of their own: the cache data can be
@@ -1903,7 +1980,7 @@ static void set_dynamic(int groups)
 /* the sampler for slot s with what is bound there (as DXVK: cubes clamp; one-level textures no
    anisotropy, LOD 0-1; the option anisotropic on linear filtering of textures with mipmaps) */
 static int aniso_opt = -2;
-/* (larush-native's shadow_filter: Enter the Matrix's DXVK runs d3d9.shadowFilter = 0, d3d9.c; the
+/* (the L.A. Rush port's shadow_filter: Enter the Matrix's DXVK runs d3d9.shadowFilter = 0, d3d9.c; the
    specialization constant stays 0) */
 static const int shadow_filter_opt = 0;
 
@@ -1979,7 +2056,7 @@ static void consts_rechunk(const VkRing *r)
 
 /* ------------------------------------------------------------------ fixed function
    FIXED FUNCTION (VULKAN.md 2.3). Enter the Matrix draws everything through Direct3D's fixed-function
-   pipeline (no shader on the test route: VULKAN.md 1), which larush-native never needed. A draw with no
+   pipeline (no shader on the test route: VULKAN.md 1), which the L.A. Rush port never needed. A draw with no
    vertex shader (or pre-transformed vertices) takes the vertex uber-shader runtime/shaders/ff.vert, one
    with no pixel shader the pixel uber-shader ff.frag, both SPIR-V from the build; what they do is
    chosen by specialization constants from the state key built here (ff_key_vs, ff_key_ps: the
@@ -2419,7 +2496,7 @@ static int consts_ps(const VkShader *ps, int unorm8, VkRing *r)
     e[5] = fe != fs ? 1.0f / (fe - fs) : 3.402823e38f;
     e[6] = unorm8 ? (float)(S.rs[D3DRS_ALPHAREF] & 255) : (float)(S.rs[D3DRS_ALPHAREF] & 255) / 255.0f;
     e[7] = unorm8 ? 255.0f : 0.0f;
-    /* (Direct3D's texbem: u += M00 du + M10 dv, v += M01 du + M11 dv; larush-native found DXVK 3.1.1
+    /* (Direct3D's texbem: u += M00 du + M10 dv, v += M01 du + M11 dv; the L.A. Rush port found DXVK 3.1.1
        applying the matrix transposed in programmable shaders and kept Direct3D's: its VULKAN.md 3.2) */
     for (int t = 0; t < 4; t++) {
         e[8 + 4 * t] = f_of(S.tss[t][D3DTSS_BUMPENVMAT00]);
@@ -2967,7 +3044,7 @@ static HRESULT dev_StretchRect(void *This, IDirect3DSurface9 *srcp, const RECT *
     /* A whole multisampled level into a single-sampled one of its size and format (the twins'
        resolves, the passes' scene copies): an empty render pass's resolve attachment (DXVK's
        resolveImageRp) with both images in COLOR_ATTACHMENT_OPTIMAL for it, put back in GENERAL
-       after. RADV resolves faster that way: on the 890M a 2560x1440 resolve took 0.33 ms with
+       after. RADV resolves faster that way: on a Radeon APU a 2560x1440 resolve took 0.33 ms with
        vkCmdResolveImage or the same render pass in GENERAL, 0.23-0.26 like this (DXVK 0.26), a
        night frame 0.3-0.5 ms less (VULKAN.md 3.4.5); the pictures identical [verified]. The
        destination's old contents are not kept (the resolve writes all of it). A part of an image
@@ -4058,7 +4135,7 @@ static HRESULT dev_DrawTriPatch(void *This, UINT h, const float *s, const D3DTRI
 static HRESULT dev_DeletePatch(void *This, UINT h) { (void)This; (void)h; return D3DERR_INVALIDCALL; }
 
 /* ------------------------------------------------------------------ IDirect3D9 */
-/* DXVK 3.1.1's D3DCAPS9 on the Win Max (ETM_DUMP_CAPS, work/inv/caps_winmax.hex): its values do
+/* DXVK 3.1.1's D3DCAPS9 on a Radeon APU (ETM_DUMP_CAPS, work/inv/caps_winmax.hex): its values do
    not depend on the GPU but for MaxPointSize, set from this device's limits */
 static const char caps_hex[] =
     "01000000000000000000020000000260a00300000f00008001000000f0be1b00f2cf3f009121730fff000000ff3f0000ff3f0000"

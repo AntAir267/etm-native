@@ -25,6 +25,7 @@ always one setting away.
 - Every controller works, plugged in at any time, alongside the keyboard; rumble; button prompts
   for the controller in tips and on the Controls pages; the A button skips cut scenes.
 - Anti-aliasing, anisotropic filtering, vsync and a frame limit.
+- A choice of screen, on a computer with more than one.
 - A longer draw distance in the driving levels.
 - Level Select under Load on the title menu: any level from any of its load points.
 - The legal notices can be skipped.
@@ -45,7 +46,7 @@ recompilation toolkit (its translator, its Windows stand-in runtime, its Direct3
 pinned as the submodule third_party/antistatic.
 
 1. `git clone --recursive https://github.com/AntAir267/etm-native` (or `git submodule update
-   --init` in a clone).
+   --init --recursive` in a clone).
 2. Put the game's files in a folder (by default ~/.local/share/etm-native/game).
 3. Set up Python: `python3 -m venv .venv && .venv/bin/pip install capstone`.
 4. Build SDL3 and DXVK into third_party/ as third_party/README.md describes.

@@ -1,5 +1,5 @@
 /* DECOMPILED FUNCTIONS: the game's drawing code rewritten as readable C, replacing the translated
-   functions (DESIGN.md, "The drawing code's rewrite"; tooling from larush-native). Each replaces
+   functions (DESIGN.md, "The drawing code's rewrite"; tooling from the L.A. Rush port). Each replaces
    one hooked function (builds/decomp_funcs.txt): its hook runs the C and returns 1.
    decomp_install() switches them all in; option decomp = off, or ETM_DECOMP_OFF=addr,... (or
    all), leaves them (or some) to the translation, so two deterministic runs (--test --hash,

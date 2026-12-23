@@ -10,7 +10,7 @@
 # --renderer dxvk|vulkan: both runs with that renderer (VULKAN.md); --serial: one run after the other.
 #   tests/rate.sh [--rate N] [--from FRAME] [--frames N] [--every N] [--dump TICK] [--hashes] [--out DIR]
 #                 [--renderer dxvk|vulkan] [--serial]
-# over ssh (the T7 worker) a display is needed: the desktop session's, as larush-native's tests do
+# over ssh a display is needed: the desktop session's
 export WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-0} XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 rate=120 from=2300 frames=6910 every=10 out=work/rate dump= renderer= serial=0 hashes=0
 # Following the drawn rate rather than the game's state (DESIGN.md 9b): the frame timer and frame-rate
@@ -43,7 +43,8 @@ done
 auto=0
 if [ -z "$dump" ] && [ $hashes = 0 ]; then dump=6900 auto=1; fi
 keys="1200:RETURN,1400:DOWN,1430:RETURN,1700:RETURN,2000:ESCAPE,2200:RETURN,2700:RETURN,3200:RETURN,4000:RETURN,4300:RETURN,4600:RETURN"
-main=$(git worktree list --porcelain | awk '/^worktree /{print $2; exit}')
+main=$(git worktree list --porcelain 2>/dev/null | awk '/^worktree /{print $2; exit}')
+main=${main:-$PWD}      # (a worker's copy has no .git: its own folder)
 mkdir -p "$out" "$main/work"
 exec 9> "$main/work/ab.lock"
 flock 9

@@ -1,4 +1,4 @@
-/* THE LEVEL LOADER (DESIGN.md decision 12; Ant: "a debugger that loads you into those levels").
+/* THE LEVEL LOADER (DESIGN.md decision 12: "a debugger that loads you into those levels").
    Straight into any level of the game's own level table, the way the game's Load page starts a saved
    game: from the command line (--level NAME, ETM_LEVEL=NAME in --test runs, --list-levels) and from
    the title menu's "Level Select" (the game's own text, Text\TX<language>FE.bin id 2, unused by the

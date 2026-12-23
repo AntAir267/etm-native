@@ -41,7 +41,8 @@ done
     B7_HC_01_G_HOVERCRAFT_TUNNEL_F  # the last beat's level (Ghost on the guns)
 )
 mkdir -p "$out"
-main=$(git worktree list --porcelain | awk '/^worktree /{print $2; exit}')
+main=$(git worktree list --porcelain 2>/dev/null | awk '/^worktree /{print $2; exit}')
+main=${main:-$PWD}      # (a worker's copy has no .git: its own folder)
 mkdir -p "$main/work"
 exec 9> "$main/work/ab.lock"
 flock 9

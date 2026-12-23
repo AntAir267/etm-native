@@ -361,9 +361,9 @@ static Arena *arenas;
 
 static VkMemoryPropertyFlags buffer_mem_flags(void)
 {
-    /* host-visible memory the GPU reads directly: on the Radeon 890M all of it is the device's own;
+    /* host-visible memory the GPU reads directly: on a Radeon APU all of it is the device's own;
        on a discrete card device-local host-visible memory (resizable BAR) when it is large, else system
-       memory [guess: the T7's RTX 4070 has resizable BAR on; not checked] */
+       memory [guess: an RTX 4070 has resizable BAR on; not checked] */
     return VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 }
 
@@ -784,17 +784,32 @@ int vk_sampler(const VkSamplerKey *k)
 }
 
 /* ------------------------------------------------------------------ the swapchain */
+static int sc_gone;                     /* frames since the surface stopped answering (then tried every 30th) */
+static int sc_lost(void)
+{
+    if (!sc_gone++) LOG(LOG_ALWAYS, "vulkan: the window's surface answers no formats (lost?): frames not presented");
+    R.sc_broken = 1;
+    return 0;
+}
+
+static int sc_req_w, sc_req_h;           /* the window's size the swapchain was last made for (vk_present) */
 int vk_swapchain(int w, int h)
 {
     if (!R.surface) return 0;
+    sc_req_w = w, sc_req_h = h;
+    if (sc_gone && sc_gone++ % 30) return 0;
     vkDeviceWaitIdle(R.dev);
     VkSurfaceCapabilitiesKHR caps;
-    if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(R.phys, R.surface, &caps) != VK_SUCCESS) return 0;
+    if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(R.phys, R.surface, &caps) != VK_SUCCESS) return sc_lost();
     uint32_t nf = 0;
-    vkGetPhysicalDeviceSurfaceFormatsKHR(R.phys, R.surface, &nf, NULL);
     VkSurfaceFormatKHR fmts[64];
+    /* (none: the surface is gone, e.g. the compositor dropped the connection. This made a swapchain of an
+       uninitialised format and crashed in the next blit, as Ballistics' copy of this code did [verified there:
+       its present checks on a virtual KWin that could not import the images, 2026-11-24; here the same code,
+       not run against a lost surface]: now the frames are just not presented, as DXVK) */
+    if (vkGetPhysicalDeviceSurfaceFormatsKHR(R.phys, R.surface, &nf, NULL) < 0 || !nf) return sc_lost();
     if (nf > 64) nf = 64;
-    vkGetPhysicalDeviceSurfaceFormatsKHR(R.phys, R.surface, &nf, fmts);
+    if (vkGetPhysicalDeviceSurfaceFormatsKHR(R.phys, R.surface, &nf, fmts) < 0 || !nf) return sc_lost();
     VkSurfaceFormatKHR sf = fmts[0];
     for (uint32_t i = 0; i < nf; i++)
         if (fmts[i].format == VK_FORMAT_B8G8R8A8_UNORM && fmts[i].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) { sf = fmts[i]; break; }
@@ -844,13 +859,14 @@ int vk_swapchain(int w, int h)
     R.sc_format = sf.format;
     R.sc_mode = mode;
     R.sc_broken = 0;
+    sc_gone = 0;
     LOG(LOG_ALWAYS, "vulkan: swapchain %ux%u, %u images, format %d, present mode %d", ext.width, ext.height, R.sc_count, sf.format, mode);
     return 1;
 }
 
 /* An image of the swapchain, waiting at most ACQUIRE_NS: with vsync (FIFO) NVIDIA's Wayland driver
    never returned from an endless wait after the window went full screen and back, the game frozen
-   [verified: T7 job 20261028-033217, tests/vk_player.sh's shown run: the game thread in
+   [verified: a run on an RTX 4070, 2026-10-28, tests/vk_player.sh's shown run: the game thread in
    vkAcquireNextImageKHR]; no image in time: that frame is not presented and the swapchain is made
    again (a frame is 4-33 ms) */
 #define ACQUIRE_NS 250000000ull
@@ -946,7 +962,7 @@ void vk_present(VkImage bb, uint32_t bw, uint32_t bh)
             vk_submit(0);
             VkPresentInfoKHR pi = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, NULL, 1, &R.sc_ready[idx], 1, &R.swapchain, &idx, NULL};
             VkResult r = vkQueuePresentKHR(R.queue, &pi);
-            if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) R.sc_broken = 1;
+            if (r != VK_SUCCESS) R.sc_broken = 1;   /* (out of date, suboptimal, the surface lost...) */
             goto end;
         }
         have = 2;
@@ -970,15 +986,22 @@ void vk_present(VkImage bb, uint32_t bw, uint32_t bh)
     if (have) {
         VkPresentInfoKHR pi = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, NULL, 1, &R.sc_ready[idx], 1, &R.swapchain, &idx, NULL};
         VkResult r = vkQueuePresentKHR(R.queue, &pi);
-        if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) R.sc_broken = 1;
+        if (r != VK_SUCCESS) R.sc_broken = 1;   /* (out of date, suboptimal, the surface lost...) */
     }
 end:
     vk_frame_end();
-    if (R.sc_broken && R.surface) {
-        int w = 0, h = 0;
+    /* (the window's size against the swapchain's at every present: Wayland tells nothing of a resize, its
+       surface has no extent of its own, so a window made bigger, smaller, full screen or back kept the old
+       swapchain, scaled by the compositor; only a Reset to another back buffer size made it again (vk_d3d9.c).
+       Found in Ballistics' copy of this code [verified there: its window-operation checks, 2026-11-24: one
+       swapchain through ten window changes, where DXVK made five; here the same test, not run]. Minimised:
+       0x0, kept.) */
+    int w = 0, h = 0;
+    if (R.surface && host_sdl_window()) {
         SDL_GetWindowSizeInPixels(host_sdl_window(), &w, &h);
-        vk_swapchain(w, h);
+        if (w > 0 && h > 0 && R.swapchain && (w != sc_req_w || h != sc_req_h)) R.sc_broken = 1;
     }
+    if (R.sc_broken && R.surface && w > 0 && h > 0) vk_swapchain(w, h);
 }
 
 /* ------------------------------------------------------------------ the pipeline cache on disk
@@ -1026,9 +1049,16 @@ static void pipeline_cache_load(void)
 
 void vk_pipeline_cache_save(void)
 {
+    /* (with room to spare: this runs on the saving thread while the game thread and the pipeline workers may
+       add pipelines between the size and the data, and a buffer that is then too small makes RADV warn
+       "Insufficient memory for pipeline cache data" through the validation messenger [verified in Ballistics'
+       copy of this code: its coverage routes on an RDNA 3.5 laptop GPU, 2026-11-24; here the same code, not
+       seen]; still short: VK_INCOMPLETE, nothing written, the next save) */
     size_t len = 0;
     if (vkGetPipelineCacheData(R.dev, R.pcache, &len, NULL) != VK_SUCCESS || !len) return;
-    void *data = malloc(len);
+    size_t cap = len + len / 2 + (1u << 20);
+    void *data = malloc(cap);
+    len = cap;
     if (!data || vkGetPipelineCacheData(R.dev, R.pcache, &len, data) != VK_SUCCESS) { free(data); return; }
     char path[1200], tmp[1300];
     cache_path(path, sizeof path);

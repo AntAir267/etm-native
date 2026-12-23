@@ -1,18 +1,18 @@
 # Enter the Matrix native: design notes
 
 A native Linux port of Enter the Matrix (Shiny Entertainment / Atari, PC 2003; the 2004
-re-release's program) by static recompilation, the method of larush-native and 1nsane-native
-(whose translator and Windows stand-in this started from, copied from larush-native on
+re-release's program) by static recompilation, the method of the L.A. Rush port and the 1NSANE port
+(whose translator and Windows stand-in this started from, copied from the L.A. Rush port on
 2026-10-26). Personal use first; built as "bring your own game": the repository holds only our
 tools and runtime, and each user's own files are translated and compiled on their machine.
 
 ## Decisions
 
-### 1. Goal (Ant, 2026-10-26)
+### 1. Goal (the maintainer, 2026-10-26)
 "Take the repack with the fixes and cut content, recompile it to run natively on Linux with
 Vulkan." Faithful by default (the 2004 edition as the repack ships it), extras as options.
 
-### 2. The game: Ant's 2004 repack
+### 2. The game: the maintainer's 2004 repack
 The repack's zip (never run), unpacked to
 `~/.local/share/etm-native/game` (3.5 GB; the zip's own readme kept as RepackReadme.txt).
 - Matrix.exe: linked 2003-11-03, the "1.2" patch's program the 2004 edition ships, no SecuROM;
@@ -54,8 +54,8 @@ the same relocations when it maps the file (runtime/main.c load_module).
   finder misses; to check against Ghidra].
 
 ### 4. Not translated: stand-ins
-- Direct3D 9: larush-native's guest-side COM thunks (tools/d3d9gen.py) over DXVK 3.1.1 native
-  (third_party/dxvk-native, copied from larush-native's build: SDL3 WSI, its soft-shadows patch
+- Direct3D 9: the L.A. Rush port's guest-side COM thunks (tools/d3d9gen.py) over DXVK 3.1.1 native
+  (third_party/dxvk-native, copied from the L.A. Rush port's build: SDL3 WSI, its soft-shadows patch
   is inert unless enabled).
 - Miles: runtime/mss32.c, written for this game from li2-native's stand-in. What the game does
   [verified: Ghidra decompiles 0x792818, 0x79723b, 0x79cf9b, 0x79d7f6, 0x79ec9f, 0x7aa749]:
@@ -126,7 +126,7 @@ the same relocations when it maps the file (runtime/main.c load_module).
   screen's height and a focal length times s = min(screen / band, (w / h) / (4/3)), and the 2D
   bars shrink to (1 - s x band / screen) / 2: none at 16:9, slim at 16:10 [verified: frames at
   1920x1080 and 2560x1600].
-- d3d9.c: larush-native's game-specific changes removed (fog distances from a LA Rush address,
+- d3d9.c: the L.A. Rush port's game-specific changes removed (fog distances from a LA Rush address,
   hemispheric ambient constants, UI squeezing keyed to LA Rush state, shader substitution on by
   default, shadow filter); the calls reach DXVK as the game makes them. ETM_LOG_2D=1 logs every
   screen-space draw with its caller and extent.
@@ -145,7 +145,7 @@ from the measured rate with a fractional carry; 0x646e8b loops over them) and dr
 last update [verified: decompiles]. Nothing is blended between updates, and with 0 updates due
 nothing is drawn; above 60 drawn frames each update would show twice, and stepping faster would
 speed the whole game up (cutscene frame counters, timers count updates). Drawing above 60 needs
-blending between updates for everything that moves (larush-native's render_rate, interp_game.c):
+blending between updates for everything that moves (the L.A. Rush port's render_rate, interp_game.c):
 a project of its own, not started.
 
 ### 7c. Sound: EAX reverb
@@ -179,9 +179,9 @@ take 3.7 s of CPU instead of a core at full load.
   the input update's own test) A also presses Enter and B Escape: the game's joystick accept is
   button 2 (RT).
 
-### 9. The drawing code's rewrite (Ant, 2026-10-26: "why don't we do a full drawing code rewrite here?")
+### 9. The drawing code's rewrite (the maintainer, 2026-10-26: "why don't we do a full drawing code rewrite here?")
 For frame-rate interpolation (7b) and later graphics work, the drawing code is rewritten as
-readable C (runtime/decomp/), as larush-native did, instead of replaying recorded Direct3D streams
+readable C (runtime/decomp/), as the L.A. Rush port did, instead of replaying recorded Direct3D streams
 (considered first: generic, but it has to match draws between frames by guesswork and leaves
 anything drawn from rewritten buffers at 60).
 - Where the drawing is [verified: tools/calltree.sh 6465c8 6800 on the lobby route]: each frame
@@ -192,7 +192,7 @@ anything drawn from rewritten buffers at 60).
   0x649f80...). That render pass is 115 functions, ~24,000 instructions in the lobby frame
   (builds/decomp_funcs.txt); other situations (driving, hovercraft, cutscenes, Focus, sniper) will
   add more.
-- Tooling (from larush-native, ported): decomp.h (DECOMP registry, game_call family, dc_frame,
+- Tooling (from the L.A. Rush port, ported): decomp.h (DECOMP registry, game_call family, dc_frame,
   decomp_ret), decomp.c (option decomp, ETM_DECOMP_OFF), tests/ab.sh (the lobby route twice,
   rewrites off and on, memory and draw hashes every 10 frames; the translation's run saved and
   reused), tools/disfn.py (instructions with stub targets), tools/calltree.sh, tools/decomp_status.py,
@@ -278,7 +278,7 @@ anything drawn from rewritten buffers at 60).
   rate until blended like the skins). Open (translation fidelity, not this work): the game's x87
   runs single precision rounding down (control word 0x047f); where GCC narrows a translated x87
   operation to SSE it rounds to nearest (characters helper, tools/fpround.py).
-- Plan: larush-native's design (runtime/interp.c): after each update, copy the fields that place
+- Plan: the L.A. Rush port's design (runtime/interp.c): after each update, copy the fields that place
   what is drawn (actors' positions and orientations, skeleton poses, the camera's view record,
   particles); before the render pass blend them by the frame's place between the last two
   updates; after it put the latest back, so the simulation never sees a blended value. The
@@ -287,10 +287,10 @@ anything drawn from rewritten buffers at 60).
   name the fields.
 
 ### 10. The port's settings in the game's own Options pages (runtime/menu.c, 2026-10-27)
-Ant: "There are no settings in the settings menus." (GAME-GOALS.md: every setting in the game's
+the maintainer: "There are no settings in the settings menus." (GAME-GOALS.md: every setting in the game's
 own menu.) Title menu > Options > Video now has, under Subtitles: Display, Resolution, V-Sync,
 Frame Rate, Frame Limit, Anti-Aliasing, Anisotropic Filtering, HUD, Movies, Cut Scenes, Menus (and
-Renderer since 2026-10-29: decision 11);
+Renderer since 2026-10-29: decision 11; Screen, under Display, since 2026-12-22: decision 14);
 Options > Controls has Vibration (and Button Prompts: decision 13) under Fighting / Driving / Hovercraft / Mouse. All drawn,
 highlighted and moved through by the game's own list code [verified: frames at 640x480 and
 1280x720, options.txt rewritten by each change].
@@ -329,11 +329,11 @@ highlighted and moved through by the game's own list code [verified: frames at 6
   Anisotropic Filtering (read when the device is created); their value reads "(on restart)"
   while it differs from the one in force. Every change is option_set + options_save at once.
 
-### 11. Our own Vulkan renderer (Ant, 2026-10-29, relayed by Recomp Advisor; GAME-GOALS exception)
+### 11. Our own Vulkan renderer (the maintainer, 2026-10-29; GAME-GOALS exception)
 Replace DXVK as the way the game draws, without waiting for a full playthrough. Rules: a Video
-page row (Renderer: DXVK / Vulkan), DXVK the default until Ant has played ours; verified without
-him (same scenes through both, frame-by-frame image comparisons, the usual checks), on the T7.
-Base: larush-native's renderer (VULKAN.md there: host COM objects with Direct3D 9's vtables in
+page row (Renderer: DXVK / Vulkan), DXVK the default until the maintainer has played ours; verified without
+him (same scenes through both, frame-by-frame image comparisons, the usual checks), on the RTX 4070 PC.
+Base: the L.A. Rush port's renderer (VULKAN.md there: host COM objects with Direct3D 9's vtables in
 runtime/vk_d3d9.c over vk_core.c; tools/d3d2spv.py compiling shader bytecode to SPIR-V at build
 time; bindless textures, constants in a per-frame ring, pipelines by content key and cached on
 disk, dynamic rendering). This runtime came from the same lineage (d3d9gen.py wrappers, d3d9.c
@@ -361,11 +361,11 @@ Steps:
    0.5 % of pixels over 5 levels, PSNR >= 45 dB, no 16x16 block mean over 4 levels off); the memory
    and draw-stream hashes are renderer-independent, so tests/ab.sh and tests/rate.sh must still say
    "same" with renderer = vulkan.
-4. Speed: frame times, game-thread and GPU time against DXVK, on the T7 and finally the Win Max
+4. Speed: frame times, game-thread and GPU time against DXVK, on the RTX 4070 PC and finally the laptop
    (quiet); then the cuts LA Rush made (direct device calls from runtime/decomp, buffers copied
    once, pipelines made at load).
-Where: the T7 for builds, image runs and comparisons (game files copied there once, with Ant's OK);
-final speed and look on the Win Max.
+Where: the RTX 4070 PC for builds, image runs and comparisons (game files copied there once, with the maintainer's OK);
+final speed and look on the laptop.
 Round 1 (2026-10-29; VULKAN.md is the renderer's own handoff): done as planned, with these findings.
 - The test route makes **no shaders at all** [verified: the inventory, VULKAN.md 1]: the "~5 vertex /
   ~8 pixel shaders" above was a guess from the constant counts (the game sets c0-c13 per object with
@@ -376,12 +376,11 @@ Round 1 (2026-10-29; VULKAN.md is the renderer's own handoff): done as planned, 
 - The device must answer as DXVK's: our first CheckDeviceFormat accepted D32, and the game took D32
   for its depth buffer where DXVK's gave D24X8 (memory differed); fixed with DXVK's rules (ETM_DUMP_CAPS
   diffs both renderers' answers).
-- d3d9_msaa.c never engages here: the game draws its 3D straight into the back buffer, which the
-  twins leave alone, so Anti-Aliasing (4x by default) does nothing in this game under either renderer
-  [verified: no "antialiasing" lines in the logs]. Left for the drawing side (not this round).
-- Options > Video got its thirteenth row, Renderer (DXVK / Vulkan, on restart); the rows are 25 apart.
+- d3d9_msaa.c never engaged here (the game draws its 3D straight into the back buffer, which the
+  twins left alone), so Anti-Aliasing did nothing under either renderer until 2026-12-22: decision 14.
+- Options > Video got its thirteenth row, Renderer (DXVK / Vulkan, on restart).
 
-### 12. The level loader (Ant, 2026-10-29: "a debugger that loads you into those levels")
+### 12. The level loader (the maintainer, 2026-10-29: "a debugger that loads you into those levels")
 Testing (the Vulkan renderer's image checks, the rewrite's A/B, interpolation) only reached the front
 end, the first scenes and the Post Office lobby: the test route starts a new game, and driving, the
 hovercraft and the later levels need saves nobody has. runtime/levels.c starts any load point of the
@@ -434,7 +433,7 @@ backtrace when a matching file opens) on the level files]:
   work/levels/table.txt; tools/levels_sheet.sh makes one picture of each level's four frames).
   Inputs: on foot the left stick forward, driving / pilot A, gunner the left stick across (it aims; the
   right stick does nothing there), cut scene Escape; both runs skip a film or in-engine scene at the
-  start (ETM_LEVEL_SKIP). First sweep (2026-10-29, Win Max, DXVK, 640x480): all 11 loaded and played
+  start (ETM_LEVEL_SKIP). First sweep (2026-10-29, laptop, DXVK, 640x480): all 11 loaded and played
   1500 frames without a crash, the input changed the game in all 11:
     1.0 B1_PO_01_N_EXTERIOR_START  on foot, Niobe: the exterior, then walks into the black (below)
     1.10 B1_PO_02_G_LOBBY          on foot, Ghost: the lobby, tutorial tip, walks into a corridor
@@ -474,7 +473,7 @@ backtrace when a matching file opens) on the level files]:
   - Load points started without a save have what the level gives (Ghost's P229 in the lobby, Niobe's
     pistol with 12 / 0 in the power plant); no inventory or story flags from earlier levels.
 
-### 13. Button prompts (Ant, 2026-10-29: "look into adding button prompts"; runtime/prompts.c)
+### 13. Button prompts (the maintainer, 2026-10-29: "look into adding button prompts"; runtime/prompts.c)
 With a controller in use the game names the controller's buttons where it names its controls; with the
 keyboard and mouse everything is as the game has it. Option button_prompts = auto (default: the device
 used last, pad.c input_controller_last(), switching as the player changes device) | keyboard |
@@ -562,6 +561,40 @@ prompts are text in the game's own fonts (the same as its key names and tips), n
   seems to be anchored on its own (blit_layout joins only op 2 items into a line, in-game text being
   op 12 [guess]). hud = corners is the default, so tips and the context prompt read badly on wide screens.
 
+### 14. Anti-aliasing that works, the built-in pipeline list, the screen choice (the maintainer, 2026-12-22: yes to all three)
+- **Anti-aliasing.** The option was there from the start and did nothing: the toolkit's d3d9_msaa.c
+  multisamples texture targets drawn with the device's depth buffer, and this game draws its 3D straight
+  into the back buffer. The game has a MULTISAMPLE setting of its own (MatrixConfig.ini), but its loader
+  stores the value at 0xe7c4cc and writes 0 over it two instructions later (0x7b8c2f, 0x7b8c35) [verified:
+  disassembly]. Why [guess]: Focus (0x7c007b) draws into a 512x512 texture with the device's own depth buffer still bound, and a
+  multisampled depth buffer can't be used with a single-sampled target.
+  So the back buffer the game asks for stays as it is, and it (only it) gets a multisampled twin with a
+  depth buffer of its own, bound from the device's creation, resolved into the back buffer before each
+  present and each saved picture (the toolkit's PORT_D3D9_MSAA_BACKBUFFER, written for this
+  game: in AntiStatic from v0.2.71; until then third_party/antistatic-msaa-backbuffer.patch, put into the
+  submodule by the Makefile). Focus's
+  and the shadows' targets are drawn as before, with the device's single-sampled depth buffer. What the
+  game draws in screen coordinates (an XYZRHW vertex format: menus, text, HUD, films) is not multisampled.
+  4x by default; off is the old picture. Both renderers.
+  Checks (tests/aa_shots.sh, 1280x720: the lobby route, 1.0 on foot with Focus held, the drive 2.0, the
+  hovercraft 15.0): off is pixel-identical to the build before; 4x changes 0.6-2.1 % of a 3D frame's
+  pixels, no 16x16 block by more than 9.1 levels, and no pixel of a menu or film; memory and draw hashes
+  the same off and 4x; ours against DXVK at 4x within vk_compare.sh's limits but for the lobby's 4700,
+  which is over with antialiasing off too (Ghost's collar, two layers of cloth at nearly the same depth).
+- **The built-in pipeline list** (data/vk_pipelines.txt, gen/vk_plist.h; our Vulkan renderer only). The
+  pipelines a player's runs made were listed in their user folder and made at the next start, so a first
+  visit to a place still showed things late (a draw whose pipeline isn't ready is left out). The list now
+  ships with what the test runs needed, made by tests/vk_plist.sh (every load point played for a while);
+  the player's own list is still kept and comes first. Keys and vertex declarations only, no game code.
+  The back buffer's keys take the sample count of this run's antialiasing (key_samples), so one list
+  serves every setting. ETM_VK_PLIST_BUILTIN=0: not used.
+- **The screen choice** (Options > Video > Screen, under Display; option screen, the toolkit's): where full
+  screen goes: Automatic (the desktop's choice, the default), Main Screen, Built-In Screen or a connected
+  screen by name; read at the start, since the picture's size is the screen's. The Video page has fifteen
+  rows now, 24 apart.
+- For farm jobs only, left out of the public export or worded without paths there: .t7-needs, tests/farm.sh,
+  tests/smoke.sh.
+
 ## Progress
 - 2026-10-26: project set up; game unpacked; builds/etm12.py; first translator run; Miles
   stand-in, ReadFileEx; first runs: the intro movies (Atari, Warner Bros., Shiny) play through
@@ -583,12 +616,12 @@ prompts are text in the game's own fonts (the same as its key names and tips), n
   ~/.local/share/etm-native/options.txt starts at display = fullscreen, resolution = desktop.
 - 2026-10-26: controllers: the Xbox layout through the game's own joystick bindings; the whole
   front end and into the lobby with the scripted controller only [verified: frames].
-- 2026-10-26: private GitHub repo AntAir267/etm-native (Ant's request); HUD at the corners in
+- 2026-10-26: private GitHub repo AntAir267/etm-native (the maintainer's request); HUD at the corners in
   play; cinematics across the screen; in-engine scenes fill the screen with their framing; EAX
   reverb; the frame wait sleeps. The Hacking menu needs a saved game (not tested yet).
 - 2026-10-26: drawing-code rewrite started: tooling, 3 render-pass functions (renderpass.c), the
   first stack fix; tests/ab.sh same over 691 checkpoints.
-- 2026-10-27 (Ant's first play of the install): (1) "the actual game is stretched": the screen
+- 2026-10-27 (the maintainer's first play of the install): (1) "the actual game is stretched": the screen
   probe (win.c desktop_probe) measured the full-screen window before full screen applied; on
   Wayland at 2x scaling the 1280x720 probe is 2560x1440 pixels, and the game drew 16:9 on the
   2560x1600 panel (the machine also has a 1080x1920 and a 2560x1440 screen). Now it waits up to a
@@ -608,10 +641,10 @@ prompts are text in the game's own fonts (the same as its key names and tips), n
 - 2026-10-27: the port's settings in the game's own Options > Video and Controls pages (decision 10,
   runtime/menu.c, five hooks); tests/ab.sh same.
 
-- 2026-10-29: our own Vulkan renderer, round 1 (decision 11, VULKAN.md): larush-native's renderer with
+- 2026-10-29: our own Vulkan renderer, round 1 (decision 11, VULKAN.md): the L.A. Rush port's renderer with
   Direct3D's fixed function as two specialized uber-shaders; option renderer = dxvk (default) | vulkan,
   Video page row Renderer. The test route draws only fixed function (no shaders); every image-check frame
-  identical to DXVK's on the Win Max at 640x480 and 1280x720, within the limits on the T7; validation
+  identical to DXVK's on the laptop at 640x480 and 1280x720, within the limits on the RTX 4070 PC; validation
   silent; tests/ab.sh same under both renderers, their hash files identical to each other.
 - 2026-10-29: the level loader (decision 12, runtime/levels.c): --level / ETM_LEVEL / --list-levels and
   the title menu's Level Select start any of the table's 220 load points (198 with files) the way the
@@ -640,33 +673,42 @@ prompts are text in the game's own fonts (the same as its key names and tips), n
 - 2026-10-30: button prompts (decision 13, runtime/prompts.c): with a controller in use the Controls pages
   name its buttons, tips say "Press ACTION (X)", the context prompt "Press Button (X)"; Options > Controls
   row Button Prompts (Auto / Keyboard / Controller); the keyboard's prompts unchanged; tests/ab.sh same.
-- 2026-10-30: driving (Ant: "the cars drive absurdly fast, the tires warp and the hands are stretched"; his settings: uncapped, screen limit, our renderer).
+- 2026-10-30: driving (the maintainer: "the cars drive absurdly fast, the tires warp and the hands are stretched"; his settings: uncapped, screen limit, our renderer).
   My earlier checks of driving covered only loading and input; these are measured.
   (1) Speed. The level's physics world 0x728aa0 (level +0x1cc), called once a drawn frame on the first update, ignores the time it is given and steps 1 / [0x93d210] = 1/30 s [verified: its code; 0x7a2284 sets 30]. At 60 frames the cars ran twice as fast; the repack's cap of 30 hid it. Real time, city drive, throttle held: 30 frames about 3,900 units a second; 60 before 7,500 and rising to 28,000; 60 now 3,900 with the same street position at +14 s. Tried first and wrong: holding only 0x71c1d5 changed nothing (traffic and race state, not the car). Both are now held to one call per two updates (decomp/frame.c), which also applies on foot, where the physics world runs too; at 30 frames that is exactly the original.
   (2) Tires and hands: frame_blend blends skinning matrices element by element, so fast turning bones collapse: the rear tires became thin spikes and a hand on the wheel stretched flat [verified: frames at 165, uncapped, installed build, work/drive/vis]; gone unblended. On foot uses the same blending, and fast bones there would show the same [guess: not seen]; a proper fix blends rotations, not elements.
-  (3) Driving and hovercraft (modes 1, 2, 4, 5) draw at 30 under every setting (main.c frame_limit, frame_thirty_level). Steps at 30 under draws at 60 lose presses that last one update (the view switch was lost at 60, kept at 30) and the camera moves on updates the car doesn't. Later, to go above 30: blend the cars and their wheels by rotation, and hold one-update presses until a step reads them. Measured in real time under Ant's settings: 30 frames a second, 2 updates a frame.
+  (3) Driving and hovercraft (modes 1, 2, 4, 5) draw at 30 under every setting (main.c frame_limit, frame_thirty_level). Steps at 30 under draws at 60 lose presses that last one update (the view switch was lost at 60, kept at 30) and the camera moves on updates the car doesn't. Later, to go above 30: blend the cars and their wheels by rotation, and hold one-update presses until a step reads them. Measured in real time under the maintainer's settings: 30 frames a second, 2 updates a frame.
   Hovercraft at 60 was not measured separately: it gets the 30 that makes it the original by construction.
   Also: tests with ETM_TEST_FPS and frame_rate = 60 are not those rates: the virtual clock gave 2 updates a frame at 60 and 3 at 30 (work/drive/vis), so frame-rate questions need real-time runs (--hidden without --test). Level Select under Load and the legal notices' skip (Return, Escape, A, Start) checked in frames (work/menu).
   tests/rate.sh's raw hashes differing at 60 and 120 was no regression: they include what only drawing writes (this file, 9b's list), so they have always differed. Compared at update 6900, in the lobby fight, the rest of memory is the same; the check now says so (DRAW_ONLY in the script; --hashes for the old comparison). One rate-dependent thing there that can change what is drawn, not what is played: the level-of-detail scale 0x97ecbc follows the frame rate.
 - 2026-10-30: tests/ab_levels.sh, 20 levels, rewrites off against on: 15 same at first; 1.10, 8.0, 8.1, 10.1 and 17.20 differed in memory. tests/ab_bisect.py found 0x41e8d0 (sqrt; its three siblings have the same shape), 0x6c1606 (key stream) and 0x6be1e9 (path curve): each left a different stack, its frame and return addresses not the original's, and later code copies that stack into records (a field of 0x400000, DC_RET, against 3, the original's temporary). All in the original's frames now; 20 of 20 same, tests/ab.sh same. Rule for rewrites: where a level differs only in such leftovers, keep the frame and use game_call_at. These fields' effect on play was not measured.
   4.1 with rewrites off once ended "corrupted double-linked list" at exit, after its hashes matched to the end [not repeated in the rerun; cause unknown].
-- 2026-10-30: driving looks, tests/vk_drive.sh: our renderer and DXVK agree across the 10 driving and hovercraft load points tried, 120 frames, on the T7. Also tried: the fixed-step hooks no longer run twice in a frame to catch up (the original's one step). That did not change any frame tested: it isn't the cause of cars rolling over or of crumpled bodies. The black band over the driver's view is the car's textured roof [verified: brightened frame]. DXVK runs ended exit 2 or 134 at the program's exit on the T7 (a segfault at 0x8; unordered_map::at), after their last frame [not looked into].
+- 2026-10-30: driving looks, tests/vk_drive.sh: our renderer and DXVK agree across the 10 driving and hovercraft load points tried, 120 frames, on the RTX 4070 PC. Also tried: the fixed-step hooks no longer run twice in a frame to catch up (the original's one step). That did not change any frame tested: it isn't the cause of cars rolling over or of crumpled bodies. The black band over the driver's view is the car's textured roof [verified: brightened frame]. DXVK runs ended exit 2 or 134 at the program's exit on the RTX 4070 PC (a segfault at 0x8; unordered_map::at), after their last frame [not looked into].
   Car damage is the game's own [verified: disassembly, by a helper]: Karma's contact callback 0x72125e needs a closing speed over 5 (5.1 is added in some cases), damage = speed x masses x 0.1 [guess: 0x85d770 is the mass], a cooldown of 16 physics steps; 0x71fb9a picks one of the car's zones (11 on the Firebird), 0x720cc0 raises its level (thresholds 10, 20, 30, 40, 50, 60, 80, at most 7, one hit can jump levels), 0x71f9e2 holds the zone's CRUMPLE_* clip (actions 0xec-0xf6, NewCar8.asb, bones like S_RoofCrumple01) at that level as its frame, rate 0. None of it reads the frame rate; its cooldown counts physics steps, which now run at the original's rate. Not settled: whether level 7's spikes along the roof are the art as made (clip lengths, skin weights unchecked; nothing here can run the original for comparison). actors/Firebird_crash.dcx has no reference in the program [guess: unused].
-- 2026-10-30: Ant, driving: Ghost doesn't shoot, repeats his dialogue, a hitch at each new zone, further draw distance.
+- 2026-10-30: the maintainer, driving: Ghost doesn't shoot, repeats his dialogue, a hitch at each new zone, further draw distance.
   Ghost shoots only while ASSIST (B) is held and his meter lasts, as the game's own tip says ("Press ASSIST, and Ghost will climb out of the window and shoot at your pursuers") [verified: Lower Wacker: B held, 14 shots through 0x42be8f from his 0x414046, a tracer in a frame; B untouched or tapped for 5 frames, none; he climbs out at once; the meter empties in about 300 frames of a test run]. Not a port bug.
   Dialogue: not reproduced. Script input can't steer far enough into the city (tried), and in 3000-frame runs of 2.0, 2.1, 8.0, 10.0 no voice line repeated. Candidates, by a helper's reading, both [guess]: the chase barks in 0x57f379 (four lines, DD0X_C2_065/066/069/070, every 3 to 6 seconds with a chaser within 1000 units: by design) and the section lines in 0x57f6eb (0x117e and 0x117b are Ghost's, GH in the file names; they test a trigger flag 0x40, set 0x200 that nothing tests, no played flag, so they'd replay while 0x40 lingers). Ruled out: mss32.c resume restarting a finished sample (0 such calls in drives with a pause). Every run now logs "voice: sfx<id> from <caller>" (frame.c voice_log), so last-run.log will name it after a play.
-  Hitch: pipelines first needed in play, built on the game thread: Ant's log has single builds of 73 to 90 ms; my hidden runs hid them because the driver's shader cache was warm (MESA_SHADER_CACHE_DISABLE=true shows them). Now built by two background threads with their draws left out until ready, in play only; test runs and the front end still wait (vk_d3d9.c pipeline). With the cache off: none over 40 ms but the screenshots. [Trap: ETM_SHOT costs 50 to 250 ms a frame; don't time runs with it.] No hitch from zones themselves was found [verified: no file reads or device creation in the portal walk, a helper's reading; 40 ms threshold in real time, 2.1 at 2560x1600, hidden]. How long a missing object shows in a window is unmeasured.
+  Hitch: pipelines first needed in play, built on the game thread: the maintainer's log has single builds of 73 to 90 ms; my hidden runs hid them because the driver's shader cache was warm (MESA_SHADER_CACHE_DISABLE=true shows them). Now built by two background threads with their draws left out until ready, in play only; test runs and the front end still wait (vk_d3d9.c pipeline). With the cache off: none over 40 ms but the screenshots. [Trap: ETM_SHOT costs 50 to 250 ms a frame; don't time runs with it.] No hitch from zones themselves was found [verified: no file reads or device creation in the portal walk, a helper's reading; 40 ms threshold in real time, 2.1 at 2560x1600, hidden]. How long a missing object shows in a window is unmeasured.
   Crash at a level's start with the Vulkan renderer: thread 21 draws the loading frames while the main thread makes the level's resources, both recording into one command buffer; a warm run segfaulted in RADV from vk_sc_target. Every Direct3D call from the program now takes one recursive lock (d3d9_bridge.h: HOSTFN and METHOD redefined). 3 warm runs clean since; it was a race, once in 2 runs before, so that is thin alone [the cause is removed by construction].
-  Draw distance: option draw_distance (Options > Video, Driving Draw Distance: Original, 1.5x, 2x, 3x; modes 1 and 2) scales the far plane (0x97f268, after 0x71c1d5 sets it) and the fog where it reaches the device (d3d9.c SetRenderState). Default Original; Ant's own options set to 2x. Same car path over 200 frames at 1, 2 and 3 (the level's camera lines), but memory does differ: what is seen is "prepared" (0x6f2732), so objects' state follows visibility [not cleared of any effect on play beyond that]. Past 2x the portals limit what shows. Traffic is only active within 20000 of the player, so cars can appear inside the longer view. Limits: 4000 queue records (excess dropped silently), 100 sections (47 in the city); no "full" message seen at 3x. Frame cost at 2x, 2560x1600, Win Max hidden: about 10 ms a frame.
+  Draw distance: option draw_distance (Options > Video, Driving Draw Distance: Original, 1.5x, 2x, 3x; modes 1 and 2) scales the far plane (0x97f268, after 0x71c1d5 sets it) and the fog where it reaches the device (d3d9.c SetRenderState). Default Original; the maintainer's own options set to 2x. Same car path over 200 frames at 1, 2 and 3 (the level's camera lines), but memory does differ: what is seen is "prepared" (0x6f2732), so objects' state follows visibility [not cleared of any effect on play beyond that]. Past 2x the portals limit what shows. Traffic is only active within 20000 of the player, so cars can appear inside the longer view. Limits: 4000 queue records (excess dropped silently), 100 sections (47 in the city); no "full" message seen at 3x. Frame cost at 2x, 2560x1600, laptop hidden: about 10 ms a frame.
 - 2026-11-13: ON ANTISTATIC (branch antistatic, third_party/antistatic at v0.2.2). The toolkit's translator and runtime replace this port's copies (54 files, 19,700 lines gone); runtime/port.h and runtime/port_etm.c hold what was the game's: port_frame_ticks (frames counted in updates with frame_rate = uncapped), port_frame_limit_ms (driving and hovercraft at 30; uncapped with no limit = the screen's rate), port_arg / port_usage (--level, --character, --difficulty, --list-levels; play one with --window now), port_pad_send (the Xidi "Matrix" layout, Start as Escape, A / B as Return / Escape in menus and A as Escape in cut scenes, edge-detected), port_file_hidden (which film opens: game.c movie_opened; skip_intro), port_miles_providers (EAX 3, 2, 1, Fast 2D), port_option_help; PORT_TEST_SCHEDULER 2, PORT_MILES_VERSION 65. Kept: the Direct3D 9 bridge and renderer (d3d9*.c, vk_*.c), the rewrites (runtime/decomp with this port's decomp.h), tools/memdiff.py (the toolkit's has no --skip).
   Found on the way [verified: the checks below]: (1) v0.2.1's X87 translation rounds on the x87 under the game's control word (single precision, round down) where the old translation's SSE rounded to nearest, so the rewrites are compiled with -mfpmath=387 -fexcess-precision=standard (both needed; the A/B differed at the lobby route's frame 2290, then a path curve's drawing on the freeway). (2) The toolkit's frame end hands the --test turn to another thread; Present now lets go of the device lock around it (a deadlock at frame 2280 otherwise). (3) The memset rewrite (0x8a99b0) didn't write what the original's push edi leaves on the stack (the freeway as gunner differed at 2270).
-  Checks on the toolkit build: tests/ab.sh same (691), tests/ab_levels.sh 20 of 20 same, tests/rate.sh same; real time on the Win Max: the city drive at 30 frames and 59-60 updates a second, the same as the old build. Against the old build's baselines: menus and films pixel-identical; from the first in-engine scene the timing drifts (the x87 rounding above: the new one is the original's), and hashes differ from frame 10 (memory layout and about 3 more Windows calls a frame [guess: one more message]). Sent to the AntiStatic chat: work/antistatic-gaps-2.md. Needs at link time: ffmpeg's libraries (the toolkit's Miles streams).
+  Checks on the toolkit build: tests/ab.sh same (691), tests/ab_levels.sh 20 of 20 same, tests/rate.sh same; real time on the laptop: the city drive at 30 frames and 59-60 updates a second, the same as the old build. Against the old build's baselines: menus and films pixel-identical; from the first in-engine scene the timing drifts (the x87 rounding above: the new one is the original's), and hashes differ from frame 10 (memory layout and about 3 more Windows calls a frame [guess: one more message]). Sent to the toolkit: work/antistatic-gaps-2.md. Needs at link time: ffmpeg's libraries (the toolkit's Miles streams).
   Not yet: the public repo can't take the submodule while the toolkit is private; tools/disfn.py uses the old translator's image.py (use the main checkout's).
-- 2026-11-13: AntiStatic v0.2.5: PORT_MILES_NO_FFMPEG (the game opens no Miles streams; no FFmpeg link, so the installed build and the Deck copy need no system FFmpeg [verified: ldd]), the toolkit's memdiff (--skip, --max) replaces tools/memdiff.py. Checks on the Win Max: tests/ab.sh same (691), tests/ab_levels.sh 20 of 20 same, tests/rate.sh same. --trace-calls: 1,030 calls a frame in the menus, 333 of them Sleep and 168 QueryPerformanceCounter (the frame end's wait), one PeekMessage; the old build made 1,027 [guess: the wait loop's turns under the toolkit's test clock; the old build can't trace]. tests/ab_levels.sh now fails a run that leaves no hashes (the T7 run from this worktree had no third_party libraries or work/ and it said "same").
-- 2026-11-14: AntiStatic v0.2.16: the toolkit's Direct3D 9 bridge (runtime/d3d9, tools/d3d9) replaces this port's d3d9.c, d3d9_bridge.h, d3d9_msaa.c, d3d9_inv.c, d3d9gen.py, d3dasm.py, d3dinv_report.py and the soft-shadows patch; runtime/port_d3d9_etm.c holds the game's side (port_d3d9_renderer: option renderer = vulkan gives our vk_d3d9 renderer; the 2D layout and viewport from game.c; the draw distance's fog), PORT_D3D9_ANTIALIASING "4x". DXVK not rebuilt: the same 3.1.1 with the same soft-shadows patch [guess: the toolkit's patch file is the same; its shadow_filter option is now honoured, default off]. Checks on the Win Max: tests/ab.sh same, its hashes identical to v0.2.5's (691); tests/ab_levels.sh 20 of 20 same; tests/rate.sh same; tests/vk_shots.sh ok (our renderer through port_d3d9_renderer, 22 frames, pixel-identical to DXVK's).
-- 2026-11-18: AntiStatic v0.2.36 (regenerated): the --hash draw column works again (the toolkit's drawhash.c hashed every device call as method 0 with no arguments until then: the earlier "same" in draws compared only call counts). Checks on the Win Max with it: tests/ab.sh same (691, memory and draws), tests/ab_levels.sh 20 of 20 same, tests/vk_shots.sh ok (22 frames). tests/rate.sh: the two draw-only heap areas moved with the runtime's allocations (skinned vertices 0x3c80000 -> 0x2d70000, the render queue's records 0x86f0000 -> 0x6ef0000; the same low address digits, the same kind of floats), its DRAW_ONLY list updated, then same. Memory against the v0.2.16 build differs from frame 10 (twenty toolkit versions; its notes: a port's run can drift by a millisecond of game clock where the toolkit answers as Windows does).
-- 2026-11-18 (Ant: yes): the true copy is now this AntiStatic line, branch antistatic, kept in a private copy; the public repository took it once the toolkit was public (AntiStatic v0.2.38, 2026-11-18). Installed from this branch in ~/.local/opt/etm-native (the pre-move program and libraries kept beside it as etm.pre-antistatic and lib.pre-antistatic); it starts and reaches the title menu [verified: a test run of the installed program].
-- 2026-11-12: moving onto the AntiStatic toolkit (Ant: every relevant game fully onto it; graphics stay ours until the toolkit's D3D renderers land). Branch antistatic in the worktree ../etm-native-at, the toolkit a submodule at v0.2.0 (third_party/antistatic, its private repo); not pushed while this repo is public and the toolkit isn't. Baselines from this build (8417fae code) in work/baseline: tests/ab.sh same (691 hashes, hash_a/b.txt), tests/ab_levels.sh 20 of 20 same (levels/*/{off,on}/hash.txt), tests/rate.sh same. Translator: the toolkit's gives the same 14,483 functions; the differences are its documented ones (fpu_sw_cc, typed writes, flag-push and bit-op formatting, cross-module call comments). Runtime: blocked on 3 bugs and 8 gaps sent to the AntiStatic chat (work/antistatic-gaps.md): Miles 6.5's float 3D volume, the uncapped frame model's update counting, the driving levels' 30 cap, desktop_probe's full-screen wait, the EAX provider list, the level loader's command line, test_frame_ms, the Direct3D call inventory. tests/rate.sh now fails when a run leaves no memory dump (it said "same" on the T7 when every run had failed to open a window).
-- 2026-11-23: AntiStatic v0.2.46 (PORT_X87_PORTABLE and PORT_SSE_PORTABLE on: x87 transcendentals and SSE reciprocal estimates computed the same on every CPU, so test runs match across PCs; under --test DXVK sees a fixed card). Baselines recorded again on the Win Max: tests/ab.sh same (691), tests/ab_levels.sh 20 of 20 same, tests/rate.sh same (the DRAW_ONLY areas didn't move), tests/vk_shots.sh ok. The public toolkit is the submodule's remote; the first start is full screen (PORT_DEFAULT_DISPLAY), as before the move.
+- 2026-11-13: AntiStatic v0.2.5: PORT_MILES_NO_FFMPEG (the game opens no Miles streams; no FFmpeg link, so the installed build and the Deck copy need no system FFmpeg [verified: ldd]), the toolkit's memdiff (--skip, --max) replaces tools/memdiff.py. Checks on the laptop: tests/ab.sh same (691), tests/ab_levels.sh 20 of 20 same, tests/rate.sh same. --trace-calls: 1,030 calls a frame in the menus, 333 of them Sleep and 168 QueryPerformanceCounter (the frame end's wait), one PeekMessage; the old build made 1,027 [guess: the wait loop's turns under the toolkit's test clock; the old build can't trace]. tests/ab_levels.sh now fails a run that leaves no hashes (the RTX 4070 PC run from this worktree had no third_party libraries or work/ and it said "same").
+- 2026-11-14: AntiStatic v0.2.16: the toolkit's Direct3D 9 bridge (runtime/d3d9, tools/d3d9) replaces this port's d3d9.c, d3d9_bridge.h, d3d9_msaa.c, d3d9_inv.c, d3d9gen.py, d3dasm.py, d3dinv_report.py and the soft-shadows patch; runtime/port_d3d9_etm.c holds the game's side (port_d3d9_renderer: option renderer = vulkan gives our vk_d3d9 renderer; the 2D layout and viewport from game.c; the draw distance's fog), PORT_D3D9_ANTIALIASING "4x". DXVK not rebuilt: the same 3.1.1 with the same soft-shadows patch [guess: the toolkit's patch file is the same; its shadow_filter option is now honoured, default off]. Checks on the laptop: tests/ab.sh same, its hashes identical to v0.2.5's (691); tests/ab_levels.sh 20 of 20 same; tests/rate.sh same; tests/vk_shots.sh ok (our renderer through port_d3d9_renderer, 22 frames, pixel-identical to DXVK's).
+- 2026-11-18: AntiStatic v0.2.36 (regenerated): the --hash draw column works again (the toolkit's drawhash.c hashed every device call as method 0 with no arguments until then: the earlier "same" in draws compared only call counts). Checks on the laptop with it: tests/ab.sh same (691, memory and draws), tests/ab_levels.sh 20 of 20 same, tests/vk_shots.sh ok (22 frames). tests/rate.sh: the two draw-only heap areas moved with the runtime's allocations (skinned vertices 0x3c80000 -> 0x2d70000, the render queue's records 0x86f0000 -> 0x6ef0000; the same low address digits, the same kind of floats), its DRAW_ONLY list updated, then same. Memory against the v0.2.16 build differs from frame 10 (twenty toolkit versions; its notes: a port's run can drift by a millisecond of game clock where the toolkit answers as Windows does).
+- 2026-11-18 (the maintainer: yes): the true copy is now this AntiStatic line, branch antistatic, kept in a private copy; the public repository took it once the toolkit was public (AntiStatic v0.2.38, 2026-11-18). Installed from this branch in ~/.local/opt/etm-native (the pre-move program and libraries kept beside it as etm.pre-antistatic and lib.pre-antistatic); it starts and reaches the title menu [verified: a test run of the installed program].
+- 2026-11-12: moving onto the AntiStatic toolkit (the maintainer: every relevant game fully onto it; graphics stay ours until the toolkit's D3D renderers land). Branch antistatic in the worktree a second checkout, the toolkit a submodule at v0.2.0 (third_party/antistatic, its private repo); not pushed while this repo is public and the toolkit isn't. Baselines from this build (8417fae code) in work/baseline: tests/ab.sh same (691 hashes, hash_a/b.txt), tests/ab_levels.sh 20 of 20 same (levels/*/{off,on}/hash.txt), tests/rate.sh same. Translator: the toolkit's gives the same 14,483 functions; the differences are its documented ones (fpu_sw_cc, typed writes, flag-push and bit-op formatting, cross-module call comments). Runtime: blocked on 3 bugs and 8 gaps sent to the toolkit (work/antistatic-gaps.md): Miles 6.5's float 3D volume, the uncapped frame model's update counting, the driving levels' 30 cap, desktop_probe's full-screen wait, the EAX provider list, the level loader's command line, test_frame_ms, the Direct3D call inventory. tests/rate.sh now fails when a run leaves no memory dump (it said "same" on the RTX 4070 PC when every run had failed to open a window).
+- 2026-11-23: AntiStatic v0.2.46 (PORT_X87_PORTABLE and PORT_SSE_PORTABLE on: x87 transcendentals and SSE reciprocal estimates computed the same on every CPU, so test runs match across PCs; under --test DXVK sees a fixed card). Baselines recorded again on the laptop: tests/ab.sh same (691), tests/ab_levels.sh 20 of 20 same, tests/rate.sh same (the DRAW_ONLY areas didn't move), tests/vk_shots.sh ok. The public toolkit is the submodule's remote; the first start is full screen (PORT_DEFAULT_DISPLAY), as before the move.
 - Test tiers (2026-11-24, the working system's 15-minute guide): per change, tests/ab.sh (the lobby route, rewrites against the translation, ~10 min) and, for frame-rate or interpolation work, tests/rate.sh; before a milestone, an install, an export or a toolkit move, the full set: those plus tests/ab_levels.sh (20 levels, ~35 min) and tests/vk_shots.sh for renderer changes. Since AntiStatic v0.2.46 the results are the same on every PC, so they may run on any farm machine with the game.
-- To port (Ballistics' fixes to vk_core.c, inherited from here: the shared fixes list, 2026-11-24, and ballistics-native's VULKAN.md "Round 3"): the instance made without window extensions when the device comes first (nothing presents), a lost surface crashing at the next blit, the Wayland swapchain never remade after a resize / Alt+Enter / full screen change, a pipeline-cache read buffer too small; and an sRGB-view present matching DXVK's gamma. Not yet ported; check each against this port's vk_core.c first.
+- 2026-11-30: Ballistics' fixes to vk_core.c (inherited from here; the shared fixes list, 2026-11-24, and the Ballistics port's VULKAN.md "Round 3"), each checked against this copy. Ported: a lost surface (its capabilities or formats unanswered) no longer makes a swapchain of an unread format that the next blit crashes on: frames not presented, the swapchain retried every 30th frame, and any present that is not VK_SUCCESS marks it for remaking; the window's size is compared with the swapchain's at every present (Wayland reports no resize, Alt+Enter or full screen change, and only a Reset to another back buffer size remade it here); the pipeline cache data is read into a buffer with room (the saving thread runs while the game thread and the workers add pipelines). Not applicable: the window extensions, since this copy always makes the instance with SDL's surface extensions and the device with the swapchain (Ballistics' copy asked whether the window existed yet), and the game's window exists at its first Direct3DCreate9 [verified: the test runs make their swapchain from the surface vk_init makes at that call]; the sRGB-view present, which in Ballistics serves its gamma ramp pass, and this renderer has none (ramps kept, not applied: VULKAN.md 4), so nothing would write through the view. Checks on this build: tests/vk_shots.sh ok (22 frames at 640x480 and 1280x720, all 0 pixels different; one swapchain a run, the size check remade none), tests/ab.sh same (691 hashes). The lost-surface and resize paths are not reached by these hidden runs [verified only in Ballistics' present checks].
+- 2026-12-22: AntiStatic v0.2.69 (from v0.2.46; regenerated: 14,346 functions, one new, F_008ad3ca), decision 14, tests/smoke.sh with .t7-needs. Installed on the two laptops 2026-12-22 (the program before it kept beside it as etm.pre-20261222, lib.pre-20261222; a user folder it left starts cleanly, options untouched); tests/smoke.hash is provisional: the lasting baselines are recorded once, on a later toolkit release (it also fixes C++ catches, raise_exception, which can move the hashes again).
+  Memory hashes differ from the v0.2.46 build from frame 10, the draws don't. Cause: since v0.2.66 a DLL starts after the DLLs it imports (DivxDecoder, FileParser, DivxMediaLib; before: DivxMediaLib first), so the heap is laid out otherwise [verified: this build with the old order gives all 691 of the old build's hashes].
+  Checks on the RTX 4070 PC (NVIDIA): tests/ab.sh same (691), tests/ab_levels.sh 20 of 20 same, tests/rate.sh same, tests/aa_shots.sh ok, tests/smoke.sh PASS and FAIL with ETM_TEST_HANG=900; validation layer on for our renderer in vk_shots.sh and aa_shots.sh, 0 messages. tests/vk_shots.sh is over its limits there in one frame, the lobby's 4700 (worst block 4.5 levels, limit 4): the renderers' own difference on NVIDIA, there with antialiasing off and in the v0.2.46 build too; it must pass on AMD.
+  On AMD (Radeon APU), the same program: the full set passed, vk_shots.sh with 0 pixels different in its 22 frames, validation on, 0 messages; its 691 hashes are the NVIDIA run's. Both full sets ran with the DXVK library from before the shader-cache patch: make copied the libraries by date, and the new one carried an older date (now it compares contents). The checks that load DXVK (ab, rate, vk_shots, aa_shots, smoke) run again with the new library on both PCs: the same results.
+  Cost of 4x on that Radeon APU at 2560x1600, on foot (1.0, 1.10), about 57 frames a second: the GPU 13-14 % busy against 5-6 % with it off (2x 9 %), frame times the same; DXVK at 4x 14-16 %. Not measured faster than that (next line), nor on the Deck.
+  Antialiasing switched off in play (forced at present 3000): the frames after it equal an "off" run. The game's own device reset (0x78b616, run when Present or TestCooperativeLevel says so; no test route reaches it) forced there: both renderers go on, the twins made again, the scenes whole [verified: frames 3500 and 5600 looked at]; the game is then at a slightly different moment, with antialiasing off too [guess: it skips updates while the device is lost].
+  Level sweep: 197 of 198 load points end well. 17.2 (B5_PP_10_N_ELEVATOR_ESCAPE, a cut scene) from the level loader crashes at its start, a read at 0xffff38ac in F_006f372f+0x127 (from F_006f14ed, F_006f2128), as Niobe or Ghost, rewrites on or off, in the v0.2.46 build too. Not looked into; not known whether it happens when the story reaches it.
+  FOUND, NOT FIXED: frame_rate = uncapped has never drawn more than about 58 frames a second in real time, in any build [verified: the AMD laptop, hidden window and no screen, with limits of 1000 and 170: this build, v0.2.46's and the one before AntiStatic]. The frames are free (free_count: 0, 1 or 2 updates each), but the frame end's wait (0x7c0915, Sleep(0) until 1/60 s) still runs: timer_elapsed skips it only while frame_free is set, and at that read it was clear in all 600 frames counted [verified: a counting build, work/v69/pace]. Likely because frame_ticks_end clears it at the present, before 0x7c0915 runs, so the hooks would have to look at was_free [guess]. tests/rate.sh can't see it: its clock is virtual. After a fix: check the blended drawing above 60 in real time, and the cost of 4x there.
+- Test tiers (2026-12-22): per change tests/smoke.sh and, for what it touches, tests/ab.sh, tests/rate.sh, tests/vk_shots.sh or tests/aa_shots.sh; the full set before a milestone, an install, an export or a toolkit move: all of those plus tests/ab_levels.sh --jobs 3, on one NVIDIA and one AMD PC, ETM_VK_VALIDATE=1 for the two picture checks. A new data/vk_pipelines.txt (tests/vk_plist.sh) after changes to what our renderer draws.

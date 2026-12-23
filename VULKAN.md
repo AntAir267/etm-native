@@ -1,16 +1,16 @@
 # Our own Vulkan renderer (replacing DXVK)
 
 Handoff for the move from DXVK to a Vulkan renderer of our own (DESIGN.md decision 11; GAME-GOALS'
-2026-10-29 exception: switchable in the game's options, DXVK the default until Ant has played ours).
+2026-10-29 exception: switchable in the game's options, DXVK the default until the maintainer has played ours).
 Kept current at every milestone: a later session or round carries on from here. The renderer is
-larush-native's (its VULKAN.md is the longer record of the shared parts: read it for the design's
+the L.A. Rush port's (its VULKAN.md is the longer record of the shared parts: read it for the design's
 background), brought over with the fixed-function pipeline Enter the Matrix needs and LA Rush never
 did.
 
 **Status (round 1, 2026-10-29):** `renderer = vulkan` draws the whole test route (front end, film,
 in-engine scenes, the lobby fight) through our renderer, all of it Direct3D's fixed function; every
-picture of the image check is identical to DXVK's on the Win Max at 640x480 and 1280x720, and within
-the limits on the T7's RTX 4070 (single edge pixels); the Khronos validation layer is silent on both;
+picture of the image check is identical to DXVK's on the laptop at 640x480 and 1280x720, and within
+the limits on the RTX 4070 PC's RTX 4070 (single edge pixels); the Khronos validation layer is silent on both;
 tests/ab.sh says "same" under both renderers and the two renderers' hash files are identical [3].
 DXVK stays the default; speed is not measured yet (round 2).
 
@@ -30,7 +30,7 @@ How to run and look:
   them gives a cold start); pipelines listed there are made by worker threads at the next start.
 - Checks of ours: `tests/vk_shots.sh [TAG] [SIZE...]` (the image check, 2.8), `tests/ab.sh --renderer
   vulkan` and `tests/rate.sh --renderer vulkan` (the logic checks under ours; `--serial` runs their two
-  games one after the other), `tests/vk_compare.sh DXVK_DIR VULKAN_DIR` (larush-native's comparison).
+  games one after the other), `tests/vk_compare.sh DXVK_DIR VULKAN_DIR` (the L.A. Rush port's comparison).
 
 ## 1. Inventory: what Direct3D 9 the game uses
 
@@ -93,12 +93,10 @@ intro, the save prompt), lobby (4700-6910: the Post Office lobby, the HUD, a gua
 - One BeginStateBlock / EndStateBlock at the start, never applied; SetGammaRamp once (a near-identity ramp: 4).
 
 ### 1.4 What our own runtime adds (from the code)
-- d3d9_msaa.c (antialiasing twins, 4x by default): **never active on the route** [verified: no
-  "antialiasing" line in either renderer's log]: it doubles render targets drawn with the device's
-  depth buffer, and Enter the Matrix draws its 3D straight into the back buffer, which it leaves
-  alone. So the Anti-Aliasing option has no effect in this game today under either renderer (a
-  finding for DESIGN.md; not changed in this round). Our renderer keeps larush-native's multisampled
-  targets and resolves for it.
+- d3d9_msaa.c (antialiasing twins, 4x by default): Enter the Matrix draws its 3D straight into the
+  back buffer, which the twins left alone, so the Anti-Aliasing option did nothing until 2026-12-22.
+  Since then the back buffer itself has the twin (PORT_D3D9_MSAA_BACKBUFFER; DESIGN.md decision 14),
+  under both renderers; ours uses the L.A. Rush port's multisampled targets and resolves for it.
 - d3d9.c: the 2D layout (ui2d_layout: DrawPrimitiveUP vertices moved), SetViewport (ui_viewport), the
   shots (GetBackBuffer, CreateOffscreenPlainSurface SYSTEMMEM, GetRenderTargetData, LockRect), buffer
   and texture locks through the program's copies.
@@ -121,26 +119,26 @@ check lines with their answers) [verified: work/vk/capd.txt / capv.txt, hc_*, cl
 6. The device's own caps: DXVK's device sets MaxVertexBlendMatrixIndex to 8 (255 with software vertex
    processing) where the adapter's say 0; the game keeps them. GetCreationParameters gives the
    creation flags.
-7. Our side, not an answer: larush-native's path called d3d_classes_init at every Direct3DCreate9 (the
+7. Our side, not an answer: the L.A. Rush port's path called d3d_classes_init at every Direct3DCreate9 (the
    game makes two), allocating the classes' guest vtables twice and moving every later program
    object; and it handed out one IDirect3D9 object, so the second Direct3DCreate9 had d3d9.c drop the
    first's program object as stale. Now the classes are made once and each call gets a new object
    (the device holding a reference to its parent, as DXVK's).
-Caps (larush-native's dump of DXVK 3.1.1's) and the adapter identity were the same from the start.
+Caps (the L.A. Rush port's dump of DXVK 3.1.1's) and the adapter identity were the same from the start.
 Now the first frames' memory and draw hashes are identical, and over the whole route too (3).
 
 ## 2. Design
 
 ### 2.1 Interface
-As larush-native's phase 1: the Direct3D 9 the game uses implemented in C as **host COM objects with
+As the L.A. Rush port's phase 1: the Direct3D 9 the game uses implemented in C as **host COM objects with
 Direct3D's own vtables** (runtime/vk_d3d9.c over vk_core.c). Direct3DCreate9 in d3d9.c returns our
 IDirect3D9 when `renderer = vulkan`; everything that called DXVK (the generated wrappers, d3d9.c's
 special methods, d3d9_msaa.c, the shots) calls ours unchanged. runtime/decomp's rewritten drawing
 functions call the device through game_call to the vtable methods as before (no direct calls in
-this round). larush-native's native passes (bloom, AO: vk_pass.h) are left out.
+this round). the L.A. Rush port's native passes (bloom, AO: vk_pass.h) are left out.
 
 ### 2.2 Shaders (programmable)
-tools/d3d2spv.py (larush-native's, unchanged in its compiler) compiles Direct3D 9 bytecode to SPIR-V
+tools/d3d2spv.py (the L.A. Rush port's, unchanged in its compiler) compiles Direct3D 9 bytecode to SPIR-V
 at build time into gen/spirv_gen.c, keyed by the bytecode's FNV-1a 64. Enter the Matrix's shaders are
 made at run time by its D3DX from text, so the table's sources are: the game's Shaders/*.vsh / *.psh
 assembled by tools/d3dasm.py [guess: the same bytes as D3DX makes: no level of the route makes them,
@@ -197,8 +195,8 @@ driver drops every path a pipeline does not use.
   EndStateBlock) holds the whole state at EndStateBlock rather than only what was set in between: the
   game records one and never applies it.
 
-### 2.4 State, pipelines, resources, passes (larush-native's)
-Unchanged from larush-native's round 4 unless noted (its VULKAN.md 2.3-2.10): pipelines by content key
+### 2.4 State, pipelines, resources, passes (the L.A. Rush port's)
+Unchanged from the L.A. Rush port's round 4 unless noted (its VULKAN.md 2.3-2.10): pipelines by content key
 (plus the fixed-function constants: PipeKey.spec[18], vspec[7]; the list on disk is "ETVKPL01"), made
 on the game thread or by worker threads from the list; dynamic state (viewport with Direct3D's half
 pixel, scissor, cull, depth, stencil, blend constants); bindless textures and samplers, constants in a
@@ -216,11 +214,11 @@ pitch aligned to 4 as DXVK's (the program allocates its copies by the pitch: sam
 - Pictures against DXVK's, the same frames of the same deterministic --test runs (tests/vk_shots.sh):
   2D frames (movies, menus, the Video page) identical; 3D frames at most 0.5 % of pixels with a
   channel more than 5 levels off, PSNR >= 45 dB, no 16x16 block whose mean is more than 4 levels off
-  (larush-native's limits). The Video page's Renderer value shows each run's own renderer: its box is
+  (the L.A. Rush port's limits). The Video page's Renderer value shows each run's own renderer: its box is
   painted out in both before comparing. When a frame fails: ETM_LOG_FRAME on that frame under both,
   then the first differing draw.
-- The T7 (RTX 4070) runs the image check too; its pictures are compared DXVK against ours on the same
-  machine (NVIDIA may round differently from RADV); the Win Max's are the final word on the look.
+- the RTX 4070 PC (RTX 4070) runs the image check too; its pictures are compared DXVK against ours on the same
+  machine (NVIDIA may round differently from RADV); the laptop's are the final word on the look.
 
 ## 3. Round 1 results (2026-10-29)
 
@@ -231,13 +229,13 @@ pitch aligned to 4 as DXVK's (the program allocates its copies by the pitch: sam
   vk_buf_host; menu.c: the Video page's Renderer row (thirteen rows now 25 apart); options.c: the
   option's help line; ab.sh / rate.sh: --renderer, --serial.
 - Validation layer (ETM_VK_VALIDATE=1): **silent** on both routes at 640x480 and 1280x720, on the Win
-  Max (RADV) and the T7 (NVIDIA 595, RTX 4070) [verified: tests/vk_shots.sh's counts, work/shots/
-  winmax.txt, T7 job 20261029-110545]. One error was met and fixed on the way: a depth-only format in
+  Max (RADV) and the RTX 4070 PC (NVIDIA 595, RTX 4070) [verified: tests/vk_shots.sh's counts, work/shots/
+  winmax.txt, RTX 4070 PC job 20261029-110545]. One error was met and fixed on the way: a depth-only format in
   AMD's D32_SFLOAT_S8_UINT (D24X8, the game's depth buffer) needs both aspects in its layout transition.
 - **Pictures**, tests/vk_shots.sh (hidden --test runs, DXVK and ours on the same machine, final code
   3f94a25 + the menu/docs):
 
-  | frame | what | Win Max 640x480 | Win Max 1280x720 | T7 640x480 | T7 1280x720 |
+  | frame | what | laptop 640x480 | laptop 1280x720 | RTX 4070 PC 640x480 | RTX 4070 PC 1280x720 |
   |---|---|---|---|---|---|
   | 1100 | language menu (2D) | identical | identical | identical | identical |
   | 1380 | title menu (2D) | identical | identical | identical | identical |
@@ -252,31 +250,29 @@ pitch aligned to 4 as DXVK's (the program allocates its copies by the pitch: sam
   | 6900 | lobby fight (3D) | identical | identical | 0.002 %, 72.9 dB, 0.2 | 0.002 %, 64.9 dB, 1.5 |
 
   (* the Renderer value's box painted out in both: it shows each run's own renderer.) Every frame
-  passes; on the Win Max every frame is identical to DXVK's, 2D and 3D. On NVIDIA the 3D frames differ
+  passes; on the laptop every frame is identical to DXVK's, 2D and 3D. On NVIDIA the 3D frames differ
   in single pixels along triangle edges (the construct's hair and collar outlines: work/vk/
   t7d2700_over.png) [guess: the last bits of vertex positions, NVIDIA's compiler treating the
   specialized shader's precise dot products otherwise than DXVK's shader with run-time values; not
-  chased in round 1]. Also on the Win Max: the whole route every 100 frames from 1000 (60 frames),
+  chased in round 1]. Also on the laptop: the whole route every 100 frames from 1000 (60 frames),
   640x480: all identical [verified: work/vk/full_cmp.txt, before the device-answer fixes].
-- **Logic checks** (Win Max): tests/ab.sh --serial "same (691 hashes to frame 6910)" with renderer =
+- **Logic checks** (laptop): tests/ab.sh --serial "same (691 hashes to frame 6910)" with renderer =
   dxvk and with renderer = vulkan; and the two renderers' runs' hash files (memory and draw stream,
   691 checkpoints each, the translation's and the rewrites') **identical to each other** once the
   answers of 1.5 were fixed [verified: work/vk/checks.txt].
 - Pipelines: 35 over the route on a cold start (each 10-160 ms with the validation layer, on the game
   thread; the list on disk has the next run's workers make them at the start).
-- How the T7 ran this branch: the worktree's own folder (the repository's .claude/worktrees/
-  agent-a690bbad773124c5b, inside the projects folder, so `t7 sync` / `t7 run` take it as the project path and
+- How the RTX 4070 PC ran this branch: the worktree's own folder (the repository's .claude/worktrees/
   copy only its git files; the main checkout's sync skips .claude/), with third_party/dxvk-native and
   sdl3 copied from this machine's and gen/ copied and dated after the sources (no translation and no
-  venv needed there); `t7 run <that path> --wait -- make JOBS=16 && tests/vk_shots.sh`.
 
 ## 4. Round 2 (proposed) and what is not done
-- Speed: frame times, game-thread CPU and GPU time against DXVK on the Win Max (quiet), then
-  larush-native's cuts (direct device calls from runtime/decomp, the fixed-function vertex block in
+- Speed: frame times, game-thread CPU and GPU time against DXVK on the laptop (quiet), then
+  the L.A. Rush port's cuts (direct device calls from runtime/decomp, the fixed-function vertex block in
   smaller pieces: only the lights and matrices that changed, pipelines made at load).
 - The rest of the game: driving and hovercraft levels, other beats (need saves); shaders any of them
   make (SH_BackgroundShadow: check d3dasm's bytes against D3DX's, ETM_D3D_INV captures them).
-- Threads: the game draws from a second thread at two moments, one frame at 0.85 s (thread 2) and the frames during a level's load (thread 21, 9 frames in the city drive), and the main thread draws no frames meanwhile [verified: frame logs, work/drive/rt/ant/log.txt; the Deck's run logs the same warning]. The renderer's device code has no locks. Whether the main thread makes device calls (textures, buffers) while the other draws is unchecked [guess: it may, during a load]; no crash from it so far, on the Win Max or on the Deck's one 40 s run to the menu. Log every device call's thread during a load before making the Vulkan renderer the default.
+- Threads: the game draws from a second thread at two moments, one frame at 0.85 s (thread 2) and the frames during a level's load (thread 21, 9 frames in the city drive), and the main thread draws no frames meanwhile [verified: frame logs, work/drive/rt/ant/log.txt; the Deck's run logs the same warning]. The renderer's device code has no locks. Whether the main thread makes device calls (textures, buffers) while the other draws is unchecked [guess: it may, during a load]; no crash from it so far, on the laptop or on the Deck's one 40 s run to the menu. Log every device call's thread during a load before making the Vulkan renderer the default.
 - Fixed-function features not met yet (2.3's list): vertex blending, clip planes, flat shading.
 - Gamma: SetGammaRamp is kept and given back, not applied. The game sets one at the start that is the
   identity but for rounding (entry 64 is 16447, the identity's 16448; 128: 32895 for 32896; 255:
@@ -286,5 +282,6 @@ pitch aligned to 4 as DXVK's (the program allocates its copies by the pitch: sam
   back buffer, before either's present, so they cannot show it]. The Video page has no gamma rows
   on the PC (decision 10). If a ramp that matters turns up, apply it in Present (a pass where the
   back buffer's passes now draw straight into the swapchain image).
-- Antialiasing: d3d9_msaa.c never engages in this game (1.4); a fix belongs to the drawing side (the
-  scene drawn into a multisampled back buffer, or the twin idea applied to the back buffer).
+- Antialiasing: works since 2026-12-22 (1.4): the scene's passes go into the back buffer's
+  multisampled twin, which is resolved into the back buffer before the present, so with it on the back
+  buffer's own passes no longer go straight into the swapchain image (vk_sc_target).

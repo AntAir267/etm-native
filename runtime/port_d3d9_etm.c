@@ -11,7 +11,7 @@ int ui2d_layout(uint32_t caller, float minx, float maxx, float miny, float maxy,
                 float *yscale, float *yoffset);                                          /* game.c */
 float draw_distance_scale(void);                                                         /* decomp/frame.c */
 
-/* option renderer = dxvk (the default: DXVK, until Ant has played ours: DESIGN.md 11) | vulkan (our
+/* option renderer = dxvk (the default: DXVK, until ours has been played: DESIGN.md 11) | vulkan (our
    own, VULKAN.md); ours falls back to DXVK if it cannot start */
 void *port_d3d9_renderer(uint32_t sdk_version)
 {

@@ -3,7 +3,7 @@
 A rewrite replaces one translated function (gen/) with readable C over the game's own memory,
 and must behave identically: the same memory and the same Direct3D calls, frame by frame
 (tests/ab.sh). runtime/decomp/renderpass.c is the worked example; read it first. The method and
-most of this file come from larush-native's rewrite (521 functions), adapted to this game.
+most of this file come from the L.A. Rush port's rewrite (521 functions), adapted to this game.
 
 ## The pieces
 

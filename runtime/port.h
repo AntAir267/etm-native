@@ -29,6 +29,8 @@
 
 /* the Direct3D 9 bridge: anti-aliasing 4x by default */
 #define PORT_D3D9_ANTIALIASING "4x"
+/* the game draws its 3D straight into the back buffer: that is what is multisampled */
+#define PORT_D3D9_MSAA_BACKBUFFER 1
 
 /* the game starts full screen, as this port always did, unless options.txt says window */
 #define PORT_DEFAULT_DISPLAY "fullscreen"

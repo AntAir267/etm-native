@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include <string.h>
 #include <strings.h>
 #include "runtime.h"
@@ -37,6 +38,22 @@ double port_frame_limit_ms(double ms)
     if (ms <= 0 && frame_rate_uncapped())
         return 1000.0 / frame_limit_screen();
     return ms;
+}
+
+/* ETM_TEST_HANG=N: the game thread stops for good at frame N, to prove that tests/smoke.sh fails when
+   the game freezes */
+void port_frame_end(unsigned long frame)
+{
+    static long at = -1;
+    if (at < 0) {
+        const char *e = getenv("ETM_TEST_HANG");
+        at = e ? atol(e) : 0;
+    }
+    if (!at || frame < (unsigned long)at)
+        return;
+    LOG(LOG_ALWAYS, "test hang: the game thread stops at frame %lu", frame);
+    for (;;)
+        pause();
 }
 
 /* ------------------------------------------------------------------ command line: the level loader */
@@ -192,8 +209,10 @@ int port_pad_send(int joy, const PadState *st)
 /* ------------------------------------------------------------------ options.txt's comments */
 static const char *const help[][2] = {
     {"display", "display: window or fullscreen (Alt+Enter switches too)"},
+    {"screen", "screen: the screen full screen goes to: auto (the default: the desktop's choice), primary, internal (the "
+               "built-in one) or a connector's name such as DP-1; read at the start"},
     {"vsync", "vsync: on (frames wait for the screen) or off"},
-    {"antialiasing", "antialiasing: off, 2x, 4x or 8x (multisampling)"},
+    {"antialiasing", "antialiasing: 4x (the default), 2x, 8x or off (multisampling); read at the start"},
     {"rumble", "rumble: on or off (controller vibration)"},
     {"frame_limit", "frame_limit: off (the game's own pacing: up to 60 a second, the Xbox version's rate), screen (3 under the screen's refresh) or a rate (30 = the repack's cap)"},
     {"frame_rate", "frame_rate: 60 (the default: the game's own, one frame per 60 Hz update) or uncapped (in game, frames "

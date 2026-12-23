@@ -28,7 +28,7 @@ out=work/shots/$tag
 mkdir -p "$out"
 export WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-0} XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 # one game run at a time on the machine, across worktrees (tests/ab.sh's lock; a copy without the
-# repository's .git, the T7's, locks its own folder)
+# repository's .git, a test PC's, locks its own folder)
 main=$(git worktree list --porcelain 2>/dev/null | awk '/^worktree /{print $2; exit}')
 main=${main:-$PWD}
 mkdir -p "$main/work"
@@ -45,7 +45,7 @@ run() {    # run <dir> <size> <renderer> <frames> <keys> <shots>
     mv "$u"/shot_*.png "$1"/ 2>/dev/null
 }
 # the Renderer row's value box on the Video page (menu.c: values at x 330 of the 640 x 448 design, the
-# fourteenth row at y 64 + 13 x 25; the design is laid out in a centred 4:3 area of the screen's
+# fifteenth row at y 64 + 14 x 24; the design is laid out in a centred 4:3 area of the screen's
 # height): painted black in both pictures
 mask() {    # mask <dir> <size> <frame>
     local w=${2%x*} h=${2#*x} f=$1/shot_$3.png
@@ -54,8 +54,8 @@ mask() {    # mask <dir> <size> <frame>
     s=$(awk -v h="$h" 'BEGIN { print h / 448 }')
     x0=$(awk -v w="$w" -v h="$h" -v s="$s" 'BEGIN { printf "%d", (w - 640 * h / 480) / 2 + 320 * h / 480 }')
     x1=$(awk -v w="$w" -v h="$h" 'BEGIN { printf "%d", (w - 640 * h / 480) / 2 + 520 * h / 480 }')
-    y0=$(awk -v s="$s" 'BEGIN { printf "%d", 383 * s }')
-    y1=$(awk -v s="$s" 'BEGIN { printf "%d", 417 * s }')
+    y0=$(awk -v s="$s" 'BEGIN { printf "%d", 394 * s }')
+    y1=$(awk -v s="$s" 'BEGIN { printf "%d", 428 * s }')
     cp "$f" "$1/raw_$3.png"
     convert "$1/raw_$3.png" -fill black -draw "rectangle $x0,$y0 $x1,$y1" "$f"
 }

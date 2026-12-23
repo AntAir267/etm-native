@@ -1,4 +1,4 @@
-/* BUTTON PROMPTS (DESIGN.md decision 13; Ant: "look into adding button prompts"). While a controller is
+/* BUTTON PROMPTS (DESIGN.md decision 13: "look into adding button prompts"). While a controller is
    the device in use, the game names the controller's buttons where it names its controls; with the
    keyboard and mouse everything is the game's own. Option button_prompts = auto (the default: the
    device used last, input_controller_last(), switching as the player changes device) | keyboard |

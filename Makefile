@@ -16,6 +16,9 @@ DXVK ?= third_party/dxvk-native
 # own files (runtime/: the game's code, the Direct3D 9 bridge and renderer, the rewrites)
 ANTISTATIC ?= third_party/antistatic
 AS_RT = $(ANTISTATIC)/runtime
+# (until the toolkit's v0.2.71: anti-aliasing for a game that draws into the back buffer, put in once; to move
+# the submodule afterwards: git -C third_party/antistatic checkout . first)
+AS_PATCH := $(shell grep -qs PORT_D3D9_MSAA_BACKBUFFER $(AS_RT)/d3d9/d3d9_msaa.c || patch -s -p1 -d $(ANTISTATIC) -i $(CURDIR)/third_party/antistatic-msaa-backbuffer.patch)
 CFLAGS_COMMON = -std=gnu11 -g -fno-strict-aliasing -frounding-math -fno-omit-frame-pointer -Iruntime -I$(AS_RT)/win32 -I$(AS_RT)/cpu -I$(AS_RT)/d3d9 -Igen -I$(SDL3)/include
 CFLAGS_GEN = $(CFLAGS_COMMON) -O2 -w -DCPU_FAST_MEM
 CFLAGS_RT = $(CFLAGS_COMMON) -O2 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation
@@ -90,7 +93,10 @@ FORCE:
 GLSLANG ?= glslangValidator
 SPIRV_VAL ?= spirv-val
 SHADER_CAPTURE ?= $(HOME)/.local/share/etm-native/shaders
-build/obj/rt_vk_%.o: runtime/vk_%.c runtime/*.h gen/d3d9_gen.h gen/funcs.h gen/ff_vert.h gen/ff_frag.h | build/obj
+# the built-in pipeline list: what the test runs' levels needed (data/vk_pipelines.txt: keys, no game code)
+gen/vk_plist.h: data/vk_pipelines.txt $(ANTISTATIC)/tools/vk9/plist2h.py
+	$(PY) $(ANTISTATIC)/tools/vk9/plist2h.py $< $@
+build/obj/rt_vk_%.o: runtime/vk_%.c runtime/*.h gen/d3d9_gen.h gen/funcs.h gen/ff_vert.h gen/ff_frag.h gen/vk_plist.h | build/obj
 	$(CC) $(CFLAGS_RT) $(DXVK_INC) -Wno-missing-field-initializers -c $< -o $@
 gen/ff_vert.h gen/ff_frag.h: gen/ff_%.h: runtime/shaders/ff.%
 	$(GLSLANG) -V --target-env vulkan1.3 -o gen/ff_$*.spv $<
@@ -105,10 +111,11 @@ build/etm: $(RT_OBJ) $(AS_OBJ) $(GEN_OBJ)
 	$(CC) -o $@ $^ $(LDFLAGS)
 
 # the shared libraries the program loads, beside it
-build/lib/libSDL3.so.0: $(SDL3)/lib/libSDL3.so.0 | build/obj
-	mkdir -p build/lib && cp -L $< $@
-build/lib/libdxvk_d3d9.so.0: $(DXVK)/lib/x86_64-linux-gnu/libdxvk_d3d9.so.0 | build/obj
-	mkdir -p build/lib && cp -L $< $@
+# (copied when the contents differ, not by date: another library put in place can carry an older date)
+build/lib/libSDL3.so.0: $(SDL3)/lib/libSDL3.so.0 FORCE | build/obj
+	@mkdir -p build/lib; cmp -s $< $@ || { echo "cp -L $< $@"; cp -L $< $@; }
+build/lib/libdxvk_d3d9.so.0: $(DXVK)/lib/x86_64-linux-gnu/libdxvk_d3d9.so.0 FORCE | build/obj
+	@mkdir -p build/lib; cmp -s $< $@ || { echo "cp -L $< $@"; cp -L $< $@; }
 
 # make install: the game in ~/.local/opt/etm-native (the program and its libraries) with an
 # applications-menu entry and the game's own icon (taken from the user's Matrix.exe)

@@ -6,7 +6,7 @@
         every shader the game can give the device compiled into a C table keyed by the FNV-1a 64
         hash of its bytecode (runtime/vk_d3d9.c looks it up); rewritten only when it changes. With
         spirv-val on the PATH every module is validated (vulkan1.3). Enter the Matrix makes its
-        shaders at run time with the D3DX it has linked in, from text (larush-native's game had
+        shaders at run time with the D3DX it has linked in, from text (L.A. Rush had
         them compiled in paks), so the sources are: the game's Shaders/*.vsh / *.psh assembled by
         tools/d3dasm.py [guess: the same bytes as D3DX assembles; no level of the test route makes
         them, VULKAN.md 1], the bytecode the game made in earlier runs (<captured dir>: the user

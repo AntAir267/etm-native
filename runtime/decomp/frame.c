@@ -295,7 +295,7 @@ int frame_thirty_level(void)
 }
 
 /* 0x5daa9c (actor, ?, id, ...): a sound played by its id (Sound\\soundDB.h: sfx<id>). What a character says
-   is logged in every run, so a repeat Ant hears can be named from last-run.log: the ids from 0xe00 (the
+   is logged in every run, so a repeat a player hears can be named from last-run.log: the ids from 0xe00 (the
    voice streams D*, by the table); everything else this function plays comes from 0x41xxxx (the car) and
    0x5exxxx (weapons, bodies). */
 static int voice_log(CPU *c)

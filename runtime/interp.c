@@ -1,4 +1,4 @@
-/* INTERPOLATION (from larush-native; ETM: decomp/frame.c): with frames drawn between simulation
+/* INTERPOLATION (from the L.A. Rush port; ETM: decomp/frame.c): with frames drawn between simulation
    steps, what moves is drawn where it would be at that moment: after every step the fields that
    place things (interp_fields) are copied; before a frame is drawn each one gets the blend of its
    last two copies (frame_blend: 0 the previous step, 1 the latest), and after it the latest is

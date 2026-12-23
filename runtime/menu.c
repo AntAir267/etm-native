@@ -147,8 +147,9 @@ extern void draw_distance_option(void);
 static void apply_frame_rate(void) { frame_rate_reapply(); frame_limit_options(); }
 static void apply_layout(void) { game_options_reapply(); }
 
-static const Setting video_rows[] = {
+static Setting video_rows[] = {
     {"Display", "display", {"window", "fullscreen"}, {"Window", "Full Screen"}, 0, apply_display},
+    {"Screen", "screen", {"auto", "primary", "internal"}, {"Automatic", "Main Screen", "Built-In Screen"}, 1, NULL},
     {"Resolution", "resolution",
      {"desktop", "original", "640x480", "800x600", "1024x768", "1280x720", "1280x800", "1366x768", "1600x900",
       "1920x1080", "1920x1200", "2560x1440", "2560x1600"},
@@ -169,6 +170,26 @@ static const Setting video_rows[] = {
     {"Renderer", "renderer", {"dxvk", "vulkan"}, {"DXVK", "Vulkan"}, 1, NULL},
 };
 #define NVIDEO ((int)(sizeof video_rows / sizeof video_rows[0]))
+#define ROW_SCREEN 1
+
+/* the Screen row's choices: the screens connected as the page is built (the toolkit's option screen:
+   where full screen goes). Read at the start, since the picture's size is the screen's. Test runs
+   keep the three fixed ones: the page's texts are in the game's memory, the same on every PC. */
+extern int host_screen_choices(const char **values, const char **labels, int max);
+static void screen_choices(void)
+{
+    Setting *s = &video_rows[ROW_SCREEN];
+    const char *v[15], *l[15];
+    if (deterministic)
+        return;
+    int n = host_screen_choices(v, l, 15);
+    for (int i = 0; i < n; i++) {
+        s->vals[i] = v[i];
+        s->names[i] = !strcmp(v[i], "auto") ? "Automatic" : !strcmp(v[i], "primary") ? "Main Screen" :
+                      !strcmp(v[i], "internal") ? "Built-In Screen" : l[i];
+    }
+    s->vals[n] = s->names[n] = NULL;
+}
 
 static const Setting vibration_row =
     {"Vibration", "rumble", {"off", "on"}, {NULL}, 0, win_rumble_option};
@@ -186,6 +207,12 @@ static void canonical(const Setting *s, const char *v, char *out, size_t n)
         if (host_sdl_window() && !deterministic)    /* (test runs never switch: apply_display) */
             v = host_fullscreen() ? "fullscreen" : "window";   /* (Alt+Enter switches too) */
         snprintf(out, n, "%s", v && !strcasecmp(v, "fullscreen") ? "fullscreen" : "window");
+    } else if (!strcmp(k, "screen")) {          /* win.c: a connector's or screen's name, else auto */
+        static const char *const fixed[] = {"auto", "primary", "internal"};
+        snprintf(out, n, "%s", v && *v ? v : "auto");
+        for (int j = 0; j < 3; j++)
+            if (!strcasecmp(out, fixed[j]))
+                snprintf(out, n, "%s", fixed[j]);
     } else if (!strcmp(k, "resolution")) {      /* game.c resolution_choose */
         int w = 0, h = 0;
         if (!v)
@@ -324,11 +351,11 @@ static void sound(CPU *c, uint32_t id)
 }
 
 /* ------------------------------------------------------------------ the Video page */
-/* layout: thirteen rows from y 64, 25 apart (27 for the twelve before Renderer; the game's own rows are 70 apart for four; its key
+/* layout: fifteen rows from y 64, 24 apart (the game's own rows are 70 apart for four; its key
    binding pages set nineteen 17 apart), labels at x 70, values at x 330; a text wider than its
    list's width (+0x5c, 180 on the game's page) wraps onto a second line, so the widths are wider */
 #define V_Y0        64
-#define V_SPACING   25
+#define V_SPACING   24
 #define V_LABEL_X   70
 #define V_LABEL_W   256
 #define V_VALUE_X   330
@@ -357,7 +384,8 @@ static int hook_video_setup_fn(CPU *c)
     uint32_t ret = c->ret, eax = c->eax;
     uint32_t lb = SCR_LABELS(scr), vl = SCR_VALUES(scr);
     sub_on = R8(SUBTITLES) != 0;
-    /* the labels: a column (the setup's look, laid out for thirteen rows) */
+    screen_choices();
+    /* the labels: a column (the setup's look, laid out for fifteen rows) */
     W32(L_LOOK(lb, 0x30), V_LABEL_X);
     W32(L_LOOK(lb, 0x34), V_Y0);
     W32(L_LOOK(lb, 0x5c), V_LABEL_W);
