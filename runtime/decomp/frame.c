@@ -186,20 +186,25 @@ static int input_poll(CPU *c)
     return decomp_ret(c, c->esp, c->eax, 0);
 }
 
-/* the frame timer (0x677a90 reads it, 0x7c1b30 advances it by a step in cut scenes): in a free
-   frame the frame end (0x7c0915) reads one update's step, already passed (so it picks that step
-   and does not wait), and restarts the timer where it would advance it */
+/* the frame timer (0x677a90 reads it, 0x7c1b30 advances it by a step in cut scenes): after a free
+   frame 0x7c0915 reads one update's step, already passed (so it picks that step and does not
+   wait), and restarts the timer where it would advance it. 0x7c0915 waits out the frame BEFORE:
+   0x6465c8 calls it ([0x97edd0], from 0x64660b) at a frame's start, before this frame's update
+   count (0x646e8b) says whether it is free, and after the last present cleared frame_free: so it
+   is was_free that tells (until 2026-12-22 these looked at frame_free, never set here, and every
+   uncapped frame waited its 1/60 s: tests/realtime.sh) */
+static int wait_skipped(void) { return was_free || frame_free; }
 static int timer_elapsed(CPU *c)
 {
     uint32_t ret = R32(c->esp);
-    if (!frame_free || (ret != 0x7c0ac0u && ret != 0x7c0b3eu))
+    if (!wait_skipped() || (ret != 0x7c0ac0u && ret != 0x7c0b3eu))
         return 0;
     return decomp_ret_st0(c, c->esp, (f80)RF32(0x8fbde4), 0);
 }
 static int timer_advance(CPU *c)
 {
     uint32_t e = c->esp;
-    if (!frame_free || R32(e) != 0x7c0b8fu)
+    if (!wait_skipped() || R32(e) != 0x7c0b8fu)
         return 0;
     game_callm(c, 0x677ae0u, c->ecx, 0);
     return decomp_ret(c, e, c->eax, 1);
@@ -468,7 +473,7 @@ static int dc_646e8b(CPU *c)
 
     /* the render pass: each view as the last updates left it */
     if (frame_free)
-        interp_apply(frame_blend);
+        interp_apply(frame_blend), interp_skins_again();
     uint32_t level = 0;
     for (uint32_t v = views; v; v = R32(v + VIEW_NEXT)) {
         copy_dwords(c, VIEW, v, VIEW_DWORDS);
@@ -791,7 +796,9 @@ restart:
     }
     game_call(c, 0x6030e0u, 0);
     game_call(c, 0x6eb540u, 0);
-    if (RF32(TARGET_RATE) < RF32(0x8fbdbc)) {      /* at 30 a second: wait for [0x97fee4]() >= 1.3 */
+    /* at 30 a second (cut scenes): wait for [0x97fee4](), the frame's time so far in updates, >= 1.3; a
+       free frame's updates follow the clock, so it doesn't (it held cut scenes to 46 drawn a second) */
+    if (!frame_free && RF32(TARGET_RATE) < RF32(0x8fbdbc)) {
         for (;;) {
             game_call(c, R32(0x97fee4u), 0);
             f80 t = ST(0);

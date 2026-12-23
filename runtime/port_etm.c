@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 #include "runtime.h"
 #include "input.h"
 #include "options.h"
@@ -42,8 +43,10 @@ double port_frame_limit_ms(double ms)
 
 /* ETM_TEST_HANG=N: the game thread stops for good at frame N, to prove that tests/smoke.sh fails when
    the game freezes */
+static void rate_log(void);
 void port_frame_end(unsigned long frame)
 {
+    rate_log();
     static long at = -1;
     if (at < 0) {
         const char *e = getenv("ETM_TEST_HANG");
@@ -54,6 +57,33 @@ void port_frame_end(unsigned long frame)
     LOG(LOG_ALWAYS, "test hang: the game thread stops at frame %lu", frame);
     for (;;)
         pause();
+}
+
+/* ETM_REALTIME=1 (tests/realtime.sh): every 5 s in a level, the frames drawn and the updates the game ran
+   ([0x97ff4c], each frame's count, decomp/frame.c) */
+static void rate_log(void)
+{
+    static int on = -1;
+    static double from;
+    static unsigned long drawn, updates;
+    if (on < 0) on = getenv("ETM_REALTIME") != NULL;
+    if (!on) return;
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    double now = (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+    uint32_t screen = R32(0x97ed80u);           /* (2, 3: in a level) */
+    if ((screen != 2 && screen != 3) || game_front_end() || !from) {
+        from = now;
+        drawn = updates = 0;
+        return;
+    }
+    drawn++;
+    updates += R32(0x97ff4cu);
+    if (now - from >= 5) {
+        LOG(LOG_ALWAYS, "rate: %lu drawn, %lu updates in %.3f s", drawn, updates, now - from);
+        from = now;
+        drawn = updates = 0;
+    }
 }
 
 /* ------------------------------------------------------------------ command line: the level loader */

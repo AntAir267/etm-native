@@ -18,8 +18,10 @@
 #define VIEW_MATRIX      0x240u     /* 4x4: the view matrix */
 #define VIEW_POSITION    0x2d4u     /* vec3: the camera's position */
 
+static int updated = 1;                          /* an update ran since the last render pass */
 void interp_game_update(void)
 {
+    updated = 1;
     interp_jump = 300.0f;
     interp_turn = 0.5f;
     interp_step_begin();
@@ -39,18 +41,38 @@ void interp_game_update(void)
    updates changes nothing [verified: tests/rate.sh, memory at update 4500 the same at 60 and 120]).
    What is blended is its output, the skinning matrices handed to the vertex shader: each
    character's last two poses (as of consecutive updates, by the state counter) by the frame's
-   blend. A root bone moving over interp_jump, or a bone count change (level of detail), draws
-   the latest. Held props likewise (their world matrices, from the same pose). */
+   blend: the skeleton's own bones and, posed in detail, the extra ranges after them (fingers: skin.c's
+   CHAR_RANGE_MASK). A root bone moving over interp_jump, or other bones posed (level of detail), draws
+   the latest. Held props likewise (their world matrices, from the same pose).
+   The pose code runs only on the first frame after an update (0x6f2732 prepares an actor once: its
+   flag 0x20 stays set until the next update [verified: ETM_LOG_SKIN, 2026-12-23: one pose an update
+   at 165 frames a second, in a cut scene and the lobby]); on the frames after it interp_skins_again
+   writes the blend for that frame into the same matrices. (Until then those frames drew the latest
+   pose: characters moved at the update rate while the camera glided.) */
 #define STATE_COUNTER    0x97ec4cu  /* updates since the level began */
-typedef struct { uint32_t ch, n; uint32_t stamp; int have_prev; float *prev, *cur; } Skin;
+typedef struct { uint32_t ch, n, ranges, buf; uint32_t stamp; int have_prev; unsigned long frame; float *prev, *cur; } Skin;
 #define MAXSKIN 64
 static Skin skins[MAXSKIN];
 
 /* a 4x4 computed at draw time from the true state (so the same on every frame between two
    updates): blended with its value as of the previous update, put back after drawing */
-typedef struct { uint32_t addr, stamp; int have_prev; float prev[16], cur[16]; } Drawn;
+typedef struct { uint32_t addr, stamp; int have_prev; unsigned long frame; float prev[16], cur[16]; } Drawn;
 #define MAXDRAWN 512
 static Drawn drawn[MAXDRAWN];
+static float blend_now(void) { return (float)(frame_blend < 0 ? 0 : frame_blend > 1 ? 1 : frame_blend); }
+static void write_mats(uint32_t addr, const float *prev, const float *cur, uint32_t mats)
+{
+    if (!interp_keep(addr, 64u * mats))
+        return;                                     /* (the true ones back after drawing) */
+    float *out = (float *)gptr(addr), u = blend_now();
+    for (uint32_t k = 0; k < 16u * mats; k++)
+        out[k] = prev[k] + (cur[k] - prev[k]) * u;
+}
+static int mats_jumped(const float *prev, const float *cur)
+{
+    float dx = cur[12] - prev[12], dy = cur[13] - prev[13], dz = cur[14] - prev[14];
+    return dx * dx + dy * dy + dz * dz > interp_jump * interp_jump;
+}
 static void blend_drawn_mat(uint32_t addr)
 {
     uint32_t stamp = R32(STATE_COUNTER);
@@ -72,16 +94,11 @@ static void blend_drawn_mat(uint32_t addr)
         memcpy(d->cur, gptr(addr), sizeof d->cur);
         d->stamp = stamp;
     }
-    if (!d->have_prev)
+    d->frame = 0;
+    if (!d->have_prev || mats_jumped(d->prev, d->cur))
         return;
-    float dx = d->cur[12] - d->prev[12], dy = d->cur[13] - d->prev[13], dz = d->cur[14] - d->prev[14];
-    if (dx * dx + dy * dy + dz * dz > interp_jump * interp_jump)
-        return;
-    float u = (float)(frame_blend < 0 ? 0 : frame_blend > 1 ? 1 : frame_blend);
-    interp_keep(addr, 64);
-    float *out = (float *)gptr(addr);
-    for (int k = 0; k < 16; k++)
-        out[k] = d->prev[k] + (d->cur[k] - d->prev[k]) * u;
+    d->frame = frame_count;                         /* (blended on this frame) */
+    write_mats(addr, d->prev, d->cur, 1);
 }
 
 /* held props: placed at their bones by the character hook's notice 1 during the pose (charhook.c:
@@ -92,8 +109,55 @@ static void blend_drawn_mat(uint32_t addr)
 #define PROP_WORLD       0x40u
 #define PROP_NEXT        0xd0u
 #define PROP_ANCHOR      0x3bcu
+#define ACTOR_SKEL       0x188u     /* its skeleton instance, or 0 */
+#define ACTOR_BONES      0x18cu     /* its bone matrices */
 
-void interp_skin(uint32_t ch, uint32_t buf, uint32_t nbones)
+static void log_skin(const Skin *s, const char *how)
+{
+    static int on = -1;                             /* ETM_LOG_SKIN (tests/smooth.sh): a bone in the middle, */
+    if (on < 0)                                     /* before, after and as drawn */
+        on = getenv("ETM_LOG_SKIN") != NULL;
+    if (!on)
+        return;
+    uint32_t m = 16 * (s->n / 2) + 12;
+    const float *out = (const float *)gptr(s->buf);
+    LOG(LOG_ALWAYS, "skin %lu %s %08x update %u blend %.4f: %.4f %.4f %.4f to %.4f %.4f %.4f drawn %.4f %.4f %.4f", frame_count, how,
+        s->ch, s->stamp, blend_now(), s->prev[m], s->prev[m + 1], s->prev[m + 2], s->cur[m], s->cur[m + 1], s->cur[m + 2],
+        out[m], out[m + 1], out[m + 2]);
+}
+
+/* before the render pass, after interp_apply: on a frame with no update since the last one, what that
+   one blended blended again, by this frame's place */
+void interp_skins_again(void)
+{
+    uint32_t stamp = R32(STATE_COUNTER);
+    int same = !updated && interp_active() && stamp;
+    updated = 0;
+    if (!same)
+        return;
+    for (int i = 0; i < MAXSKIN; i++) {
+        Skin *s = &skins[i];
+        if (!s->ch || s->stamp != stamp || !s->frame || s->frame + 1 != frame_count)
+            continue;
+        s->frame = frame_count;
+        write_mats(s->buf, s->prev, s->cur, s->n);
+        log_skin(s, "again");
+    }
+    for (int i = 0; i < MAXDRAWN; i++) {
+        Drawn *d = &drawn[i];
+        if (!d->addr || d->stamp != stamp || !d->frame || d->frame + 1 != frame_count)
+            continue;
+        d->frame = frame_count;
+        write_mats(d->addr, d->prev, d->cur, 1);
+        /* (a prop without bones of its own is drawn by its first bone matrix, a copy of this one made when
+           it is prepared, 0x6f240f: once an update as well) */
+        uint32_t prop = d->addr - PROP_WORLD;
+        if (!R32(prop + ACTOR_SKEL) && R32(prop + ACTOR_BONES))
+            write_mats(R32(prop + ACTOR_BONES), d->prev, d->cur, 1);
+    }
+}
+
+void interp_skin(uint32_t ch, uint32_t buf, uint32_t nbones, uint32_t ranges)
 {
     if (!interp_active() || !nbones || nbones > 256)
         return;
@@ -110,12 +174,13 @@ void interp_skin(uint32_t ch, uint32_t buf, uint32_t nbones)
         s->ch = ch;
         s->n = 0;
     }
-    if (s->n != nbones) {
+    if (s->n != nbones || s->ranges != ranges) {
         free(s->prev);
         free(s->cur);
         s->prev = malloc(64u * nbones);
         s->cur = malloc(64u * nbones);
         s->n = nbones;
+        s->ranges = ranges;
         s->stamp = 0;
         s->have_prev = 0;
     }
@@ -127,16 +192,13 @@ void interp_skin(uint32_t ch, uint32_t buf, uint32_t nbones)
         memcpy(s->cur, gptr(buf), 64u * nbones);
         s->stamp = stamp;
     }
-    if (!s->have_prev)
+    s->buf = buf;
+    s->frame = 0;
+    if (!s->have_prev || mats_jumped(s->prev, s->cur))
         return;
-    float dx = s->cur[12] - s->prev[12], dy = s->cur[13] - s->prev[13], dz = s->cur[14] - s->prev[14];
-    if (dx * dx + dy * dy + dz * dz > interp_jump * interp_jump)
-        return;
-    float u = (float)(frame_blend < 0 ? 0 : frame_blend > 1 ? 1 : frame_blend);
-    interp_keep(buf, 64u * nbones);                 /* (the true pose back after drawing) */
-    float *out = (float *)gptr(buf);
-    for (uint32_t k = 0; k < 16u * nbones; k++)
-        out[k] = s->prev[k] + (s->cur[k] - s->prev[k]) * u;
+    s->frame = frame_count;                         /* (blended on this frame) */
+    write_mats(buf, s->prev, s->cur, nbones);
+    log_skin(s, "posed");
     uint32_t actor = R32(ch + CHAR_ACTOR);
     if (actor && !R32(actor + ACTOR_ATTACHED))
         for (uint32_t prop = R32(actor + ACTOR_PROPS); prop; prop = R32(prop + PROP_NEXT))

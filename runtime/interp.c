@@ -148,13 +148,14 @@ void interp_apply(double t)
 /* memory a blended frame's drawing overwrites (blended outputs written in place): saved now, put
    back after drawing, after the fields */
 typedef struct { uint32_t addr, n; size_t at; } Keep;
-static Keep keeps[256];
+#define MAXKEEP 1024
+static Keep keeps[MAXKEEP];
 static int nkeeps;
 static char *keepbuf;
 static size_t keepused, keepcap;
-void interp_keep(uint32_t addr, uint32_t n)
+int interp_keep(uint32_t addr, uint32_t n)           /* 0: not kept, so not to be written */
 {
-    if (!applied || nkeeps == 256) return;
+    if (!applied || nkeeps == MAXKEEP) return 0;
     if (keepused + n > keepcap) {
         keepcap = (keepused + n) * 2;
         keepbuf = realloc(keepbuf, keepcap);
@@ -162,6 +163,7 @@ void interp_keep(uint32_t addr, uint32_t n)
     memcpy(keepbuf + keepused, gptr(addr), n);
     keeps[nkeeps++] = (Keep){addr, n, keepused};
     keepused += n;
+    return 1;
 }
 
 /* after drawing: the latest step's values back */

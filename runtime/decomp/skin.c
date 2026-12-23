@@ -278,7 +278,8 @@ static int dc_6d0f2d(CPU *c)
     }
     /* frames drawn between updates: the matrices blended (interp_game.c; only while drawing a
        blended frame, so the original's behaviour is otherwise untouched) */
-    interp_skin(self, buf, R32(R32(self + CHAR_SKELETON) + SKEL_BONES));
+    uint32_t bones = R32(R32(self + CHAR_SKELETON) + SKEL_BONES), used = R32(self + CHAR_BONES_USED);
+    interp_skin(self, buf, used > bones ? used : bones, used > bones ? R32(self + CHAR_RANGE_MASK) : 0);
     return decomp_ret(c, e, eax, 2);
 }
 DECOMP(6d0f2d, dc_6d0f2d);

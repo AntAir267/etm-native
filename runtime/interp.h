@@ -22,11 +22,12 @@ extern float interp_turn;                       /* a matrix element changing mor
                                                    a jump (a cut to another angle), 0 = not checked */
 
 int interp_active(void);                        /* a blended frame is being drawn */
-void interp_keep(uint32_t addr, uint32_t n);    /* memory saved now, put back after drawing */
+int interp_keep(uint32_t addr, uint32_t n);    /* memory saved now, put back after drawing */
 
 /* interp_game.c: this game's fields, after each update (frame.c) */
 void interp_game_update(void);
 extern double frame_blend;
 /* a character's skinning matrices as just posed (skin.c, at draw time, from the true state):
    blended with the previous update's when a blended frame is drawn */
-void interp_skin(uint32_t character, uint32_t buf, uint32_t nbones);
+void interp_skin(uint32_t character, uint32_t buf, uint32_t nbones, uint32_t ranges);
+void interp_skins_again(void);
