@@ -1706,6 +1706,8 @@ def validate(words, label):
 
 
 def validate1(words, label):
+    if os.environ.get('SPIRV_VAL') == '0':      # (a player's setup: checked before the release, their own may be old)
+        return None
     exe = None
     for p in os.environ.get('PATH', '').split(':'):
         if os.path.exists(os.path.join(p, 'spirv-val')):

@@ -1,0 +1,58 @@
+# The release, for the AntTools packager (its release/README.md): package.py . --out DIR
+name = "enter-the-matrix-recompiled"
+title = "Enter the Matrix: Recompiled"
+comment = "Enter the Matrix, rebuilt from your own copy (unofficial test version)"
+categories = "Game;ActionGame;"
+wm_class = "etm-native"
+file_stem = "Enter_the_Matrix_Recompiled"
+version_file = "tools/release/VERSION"
+icon = "assets/icon.png"
+glibc = "2.31"
+smoke_image = "24.04"     # (the game run on 24.04's Mesa, Vulkan 1.3; setup on the 20.04 floor)
+hook = "tools/release/build.sh"
+public_names = ["etm-native", "AntiStatic-Recomp-Toolkit"]   # (the user folder; the public toolkit)
+third_party = ["third_party/sdl3-rel", "third_party/dxvk-rel"]     # (tools/release/libs.sh makes them)
+parts = ["python", "capstone", "zig", "sdl3"]     # (sdl3: the launcher's; the game's own is a shared library)
+stubs = ["libz.so.1"]     # (Vulkan is loaded at run time, by name)
+
+game_files = "~/.local/share/etm-native/game"
+game_manifest = "builds/etm12.manifest.sha256"
+never = ["*.exe", "*.dll", "gen/*", "*.spv", "*.pyc", "*.sav", "*spirv_gen*"]
+
+# the clean-machine test
+user_env = "ETM_USER"
+env_prefix = "ETM_"
+setup = ["--setup-from", "{game}", "--no-launch"]
+built = "bin/etm"
+setup_minutes = 60
+[smoke]
+cmd = ["tests/smoke.sh"]
+env = { SMOKE_BIN = "{bin}", GAME = "{user}/game", ETM_VIDEO_DRIVER = "offscreen", SMOKE_LIMIT = "1500" }
+minutes = 30
+[relaunch]
+args = ["--test", "--frames", "300"]
+env = { ETM_VIDEO_DRIVER = "offscreen" }
+minutes = 10
+
+[old_loader]
+# (20.04's Vulkan loader before 24.04's 1.3 driver: a player on an old system with a new graphics driver)
+args = ["--game", "{user}/game", "--test", "--hidden", "--frames", "300", "--option", "renderer=vulkan", "--user", "{user}/{run}", "--logfile", "{user}/{run}.log"]
+env = { ETM_VIDEO_DRIVER = "offscreen" }
+log = "{user}/{run}.log"
+expect = "the port's own renderer"
+refuse = "no Vulkan 1.3 device|FATAL"
+minutes = 10
+
+[licences.game]
+copy = [{ from = "LICENSE", as = "LICENSE" }, { from = "third_party/antistatic/LICENSE", as = "AntiStatic-LICENSE.txt" },
+        { from = "third_party/antistatic/NOTICE", as = "AntiStatic-NOTICE.txt" },
+        { from = "third_party/antistatic/runtime/win32/LICENSE.SwARc", as = "SwARc-LICENSE.txt" }]
+claims = ["lib/libruntime.a", "include/", "builds/", "tools/", "FUNCS_SHA256", "VERSION"]
+[licences.sdl3]
+claims = ["lib/libSDL3.so.0"]
+also = ["SDL3-LICENSE.txt"]
+[licences.dxvk]
+copy = [{ from = "third_party/dxvk-rel/LICENSE", as = "DXVK-LICENSE.txt" },
+        { from = "third_party/dxvk-rel/LICENSE.dxbc-spirv", as = "dxbc-spirv-LICENSE.txt" },
+        { from = "third_party/dxvk-rel/LICENSE.libdisplay-info", as = "libdisplay-info-LICENSE.txt" }]
+claims = ["lib/libdxvk_d3d9.so.0"]

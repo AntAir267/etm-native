@@ -9,6 +9,9 @@ JOBS ?= 8
 MAKEFLAGS += -j$(JOBS)
 CC = gcc
 CXX = g++
+# (the rewrites need GCC: x87 arithmetic rounded as the original's, below; a download's other parts use Zig)
+CC_DC = $(CC)
+CFLAGS_DC = $(CFLAGS_RT)
 SDL3 ?= third_party/sdl3
 DXVK ?= third_party/dxvk-native
 # AntiStatic, the shared recompilation toolkit (third_party/antistatic, pinned at a release tag):
@@ -61,7 +64,7 @@ build/obj/as_%.o: %.c runtime/port.h $(AS_H) gen/funcs.h | build/obj
 
 # (-ffp-contract=off: no fused multiply-adds, so each operation rounds as the original's does)
 build/obj/dc_%.o: runtime/decomp/%.c runtime/decomp/*.h runtime/*.h $(AS_H) gen/funcs.h | build/obj
-	$(CC) $(CFLAGS_RT) -ffp-contract=off -mfpmath=387 -fexcess-precision=standard -c $< -o $@
+	$(CC_DC) $(CFLAGS_DC) -ffp-contract=off -mfpmath=387 -fexcess-precision=standard -c $< -o $@
 
 # the Direct3D 9 bridge (the toolkit's runtime/d3d9): DXVK's headers for the types, wrappers
 # generated from its d3d9.h
@@ -107,6 +110,10 @@ gen/spirv_gen.c: FORCE
 build/obj/rt_spirv_gen.o: gen/spirv_gen.c runtime/vk_abi.h | build/obj
 	$(CC) $(CFLAGS_RT) -c $< -o $@
 
+# what a download carries built (tools/release/build.sh): everything but the game's translated code and the shaders
+# made from its files (gen/spirv_gen.c), which are built on the player's PC
+runtime-objs: $(filter-out build/obj/rt_spirv_gen.o,$(RT_OBJ)) $(AS_OBJ)
+
 build/etm: $(RT_OBJ) $(AS_OBJ) $(GEN_OBJ)
 	$(CC) -o $@ $^ $(LDFLAGS)
 
@@ -147,4 +154,4 @@ build/obj:
 clean:
 	rm -rf build
 
-.PHONY: all clean install FORCE
+.PHONY: all clean install runtime-objs FORCE

@@ -15,9 +15,19 @@ Vulkan." Faithful by default (the 2004 edition as the repack ships it), extras a
 ### 2. The game: the maintainer's 2004 repack
 The repack's zip (never run), unpacked to
 `~/.local/share/etm-native/game` (3.5 GB; the zip's own readme kept as RepackReadme.txt).
-- Matrix.exe: linked 2003-11-03, the "1.2" patch's program the 2004 edition ships, no SecuROM;
-  the repacker's readme says it fixes the low frame rate with LOD off and adds the 2004
-  edition's two extra minigames. Base 0x400000, .text 0x401000-0x8f90d5 (5 MB), full .reloc,
+- Matrix.exe: linked 2003-11-03, no SecuROM. That it is version 1.2, and which edition or patch it came with, is
+  only the repacker's readme's word [guess]; the readme also says it fixes the low frame rate with LOD off and adds the
+  2004 edition's two extra minigames.
+- **Is it the publisher's own file? Not proven: there has been no original to compare with (2026-12-24).** For it
+  [verified: the file]: its header checksum, which the linker wrote, matches its contents; the sections are the
+  compiler's own with no protection's among them; Shiny's debug record ends the file, nothing after it. A changed
+  program would have needed its checksum redone. Against: its file date is 2025-11-05, when the game's other files kept
+  theirs. The three DivX libraries have no checksum, but their file dates are within 2 seconds of their link times.
+- The repack's own files: the wrappers below, scripts/, RepackReadme.txt, MatrixConfig.ini's values. The twelve
+  327-byte movies/*.txt are timing logs a run writes. MatrixOptions.exe (not used) is dated 2025-11-15, its checksum
+  matches too. Every other file is dated 2004-01-23 or earlier; whether the data is the 2004 edition's, unchanged, is
+  not proven either.
+- The program: base 0x400000, .text 0x401000-0x8f90d5 (5 MB), full .reloc,
   MSVC with the C runtime linked in [verified: imports, sections].
 - Imports: d3d9 (Direct3DCreate9 only), DINPUT8 (DirectInput8Create), mss32 (55 Miles Sound
   System 6.5 functions), DivxMediaLib (16), WINMM timeGetTime, COMCTL32 PropertySheetA, and
@@ -595,7 +605,51 @@ prompts are text in the game's own fonts (the same as its key names and tips), n
 - For farm jobs only, left out of the public export or worded without paths there: .t7-needs, tests/farm.sh,
   tests/smoke.sh.
 
+### 15. The download (the maintainer, 2026-12-24: "we need to make an installer")
+**The repack is the version this launches with (the maintainer, 2026-12-24: "the repack is fine, just make that clear in the
+notes").** The release notes and the README say that the port is made from the 2004 repack, that its program has not been
+compared with an original disc's (2), and that another copy may be refused. Setup keeps taking the repack, as a folder
+or its .zip.
+
+One AppImage, made by AntTools' shared packager (its release/README.md) from tools/release/release.toml. It holds none
+of the game: the player shows it their copy and it builds the game on their computer.
+- **launcher/launcher.c** (from Hard Truck 2's) is the window and the steps: copy, translate, check, shaders, compile, link.
+  The list of folders is its own, so the whole setup works with a controller and in a Steam Deck's Gaming Mode, where
+  the desktop's file dialogs don't open. It stays until the game ends, and shows the game's own FATAL line when it stops
+  with an error. Without a window: `--setup-from COPY --no-launch`.
+- **tools/install.py** checks the program first (the four files by SHA-256, before anything is copied), then copies the
+  game's folders from a folder or a .zip into the user folder's game/, in place only once complete. Missing files (against
+  builds/etm12.manifest.sha256, 9,832 names) stop it, with a way to go on; files that differ are only noted, since
+  another language or a mod has its own. The repack's wrappers are left out. The setup deletes only what it
+  made and nobody has touched: its copy lists every file it wrote, and an earlier game/ with anything added, changed or
+  linked in it is kept as game.old. A link is taken away itself, never what it leads to. tests/setup_safety.py: 24
+  cases, for install.py and with --launcher for the whole setup; run it after any change to either.
+- **What is built where.** Ahead of time, by Zig for glibc 2.31: the runtime, SDL3 (shared: DXVK loads it by name) and
+  DXVK (tools/release/libs.sh). By GCC: runtime/decomp, whose x87 arithmetic must round as the original's (Clang has no
+  -mfpmath=387 for x86-64). On the player's PC: the translated code, table.c, stubs.c, and gen/spirv_gen.c, since the
+  shaders come from the game's own text. The player's translation must have the hash of the tested one (genhash.py).
+- **The same game.** Built by the setup, it gives tests/smoke.hash exactly [verified: tests/smoke.sh on the program the
+  setup built, 35 hashes].
+- Setup takes two minutes with 10 compilers on a 2024 laptop processor.
+- The setup's program against the GCC build, on an NVIDIA laptop card and AMD integrated graphics: the lobby route's 691
+  hashes and 20 levels' the same, tests/drive.sh ok [verified: 2026-12-24]. Drawn rate the same too: the cut scene 17.20
+  uncapped at a limit of 170 gives 170 with either build on AMD.
+- Open, not the setup's: on that NVIDIA laptop card the same cut scene draws only about 50 a second with either build and
+  either renderer (the lobby 89 with ours, 170 with DXVK); 60 updates a second hold. The main thread is at 100 % of a
+  core and the card at 3 % [verified: top, nvidia-smi], so it is processor time; where it goes is not known. Only with
+  frame_rate = uncapped, which is not the default.
+- SDL's threads block SIGTERM and what they start inherits that, so closing the window kills its tools outright.
+- ETM_LAUNCHER_TEST drives the window for a test (launcher.c, test_step); ETM_VIDEO_DRIVER=offscreen runs the game with
+  no display (runtime/headless.c).
+- What a memory hash held of the PC itself [verified: the same program's memory at frame 100 inside the release test's
+  container and outside it, 11 dwords apart]: the time zone's offset (the C runtime's), now ETM_TZ in tests/smoke.sh; and
+  the list of anti-aliasing modes (0xfbca78), which software drawing has only 4x of: under --test our renderer says 2x,
+  4x and 8x on every PC. The picture commands were the same all along.
+
 ## Progress
+- 2026-12-24: the download (15), taken out of parking for this one job. Made from the repack, and the notes say so
+  (the maintainer).
+- PARKED 2026-12-24 (the maintainer): only bugs met in play are fixed here; no new features. State: AntiStatic v0.2.70, everything below installed on the two laptops and the Steam Deck, public repo at the same version. To resume: a full playthrough first (17.2's crash from Level Select, HUD tips splitting on wide screens, driving and hovercraft are the known weak spots); move to AntiStatic v0.2.71 or later (`git submodule update --init --recursive`; the anti-aliasing patch and its Makefile line go then) and run the full set; after that a first-start setup, checkpoint quick save and a modern camera, each an option. The cost of 162 frames a second on the AMD laptop was not measured cleanly.
 - 2026-10-26: project set up; game unpacked; builds/etm12.py; first translator run; Miles
   stand-in, ReadFileEx; first runs: the intro movies (Atari, Warner Bros., Shiny) play through
   the translated DivX decoder and the game reaches its front end (language menu drawn

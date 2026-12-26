@@ -4,7 +4,7 @@
   "system": "PC (Windows)",
   "type": "recomp",
   "original": {
-    "revision": "2004 edition, version 1.2",
+    "revision": "2004 repack, version 1.2",
     "sha1": "c73191cea2e399282fdce3fbec12905dcb4f45a6"
   },
   "project": "Enter the Matrix: Recompiled",
@@ -26,7 +26,7 @@
     "Testing the driving and hovercraft levels",
     "Testing on other graphics cards"
   ],
-  "notes": "Generally untested: played through the first levels only, not start to finish; the driving and hovercraft levels are untested apart from short scripted runs. Bring your own copy of the 2004 edition; the translation is made on your computer. Adds widescreen, an uncapped frame rate, any controller, button prompts and a level select, all in the game's own Options menu.",
+  "notes": "Generally untested: played through the first levels only, not start to finish; the driving and hovercraft levels are untested apart from short scripted runs. Made from the 2004 repack of the game and needs that copy's Matrix.exe (version 1.2); bring your own. The translation is made on your computer. Adds widescreen, an uncapped frame rate, any controller, button prompts and a level select, all in the game's own Options menu.",
   "links": [
     {
       "label": "AntiStatic toolkit",

@@ -4308,6 +4308,7 @@ static HRESULT d3d9_CheckDeviceMultiSampleType(void *This, UINT a, D3DDEVTYPE t,
     if (n & (n - 1)) return D3DERR_NOTAVAILABLE;
     if (n > 1 && (x->block > 1 || f == (D3DFORMAT)MAKEFOURCC('I', 'N', 'T', 'Z') || f == D3DFMT_D16_LOCKABLE)) return D3DERR_NOTAVAILABLE;
     VkSampleCountFlags av = x->depth ? R.props.limits.framebufferDepthSampleCounts : R.props.limits.framebufferColorSampleCounts;
+    if (deterministic) av = 15;     /* (--test: 2x, 4x and 8x as every real card, for the game keeps the list: software drawing has 4x only) */
     if (!(av & n)) return D3DERR_NOTAVAILABLE;
     /* (DXVK: NONMASKABLE's quality levels are the sample counts there are) */
     if (q && ms == D3DMULTISAMPLE_NONMASKABLE) *q = 32 - (DWORD)__builtin_clz(av);

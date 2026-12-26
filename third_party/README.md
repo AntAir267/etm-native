@@ -11,6 +11,9 @@ antistatic/; build SDL3 and DXVK here.
         --prefix third_party/dxvk-native --patches "soft-shadows shader-cache"
 - dr_libs/dr_flac.h : dr_flac 0.12.42 by David Reid (public domain or MIT-0), committed.
 
+For a download (tools/release/), the same two again, built by tools/release/libs.sh with the release kit's Zig
+for glibc 2.31, so they run on any Linux from 2020 on: sdl3-rel/ and dxvk-rel/.
+
 `make` copies the two libraries into build/lib beside the program.
 
 antistatic-msaa-backbuffer.patch is the toolkit's anti-aliasing for a game that draws into the back buffer. The

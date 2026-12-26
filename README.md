@@ -13,6 +13,16 @@ settings inside the game's own Options menu.
 of its program is made on your own computer from your copy, and the build refuses files it
 doesn't recognise.
 
+## Playing it
+
+Download the AppImage from the [releases page](https://github.com/AntAir267/etm-native/releases), make it
+executable and run it. Show it your copy of the game ([which one](#what-you-need)), the folder or a .zip: it checks the files, builds the game
+from them on your computer (once, about 5 to 20 minutes) and starts it. Nothing needs installing, on a Steam Deck
+either, and the setup works with a controller.
+
+It needs a graphics driver with Vulkan 1.3, Linux from 2020 or later on x86-64, and about 5 GB of free space (3.5 GB
+stay in use: its own copy of the game's files). There is no Windows download yet.
+
 ## What it adds
 
 Everything below is an option in the game's own Options pages, and the original behaviour is
@@ -32,14 +42,17 @@ always one setting away.
 
 ## What you need
 
-- The game files of the 2004 edition of Enter the Matrix, whose program is version 1.2
-  (Matrix.exe, without copy protection). The build checks four files by SHA-256 (builds/etm12.py):
-  Matrix.exe and the three DivX movie libraries that ship with the game (DivxMediaLib.dll,
-  DivxDecoder.dll, FileParser.dll). Other versions are untested and will be refused.
-- Linux on x86-64, a graphics driver with Vulkan 1.3, gcc, GNU make, meson and ninja, and
-  Python 3 with Capstone.
+- The game's files, as in the 2004 repack: a fan's repackaging of the 2004 re-release, and the copy this port was made
+  from and is tested with. Its Matrix.exe is version 1.2, by the repack's own readme, and has no copy protection. The
+  repack's fan-made add-ons are not used. The build checks four files by SHA-256 (builds/etm12.py): Matrix.exe and the
+  three DivX movie libraries that ship with the game (DivxMediaLib.dll, DivxDecoder.dll, FileParser.dll).
+  They have not been compared with an original disc's, so a copy installed from a disc may be refused, and an
+  unpatched 2003 copy will be. No game files are provided or linked here.
+- Linux on x86-64 and a graphics driver with Vulkan 1.3.
 
-## Building
+## Building it yourself
+
+This needs gcc, GNU make, meson and ninja, glslang and Python 3 with Capstone.
 
 It is built on [AntiStatic](https://github.com/AntAir267/AntiStatic-Recomp-Toolkit), a shared
 recompilation toolkit (its translator, its Windows stand-in runtime, its Direct3D 9 bridge to DXVK),
@@ -66,6 +79,7 @@ now is playing it and reporting what goes wrong, with your last-run.log.
 ## Licence
 
 The Unlicense: public domain (LICENSE). Used: the AntiStatic toolkit (the Unlicense, a submodule),
-DXVK and SDL3 (zlib licence, not included), dr_flac by David Reid (public domain or MIT-0, included
-in third_party/dr_libs).
+DXVK and SDL3 (zlib licence, not in this repository), dr_flac by David Reid (public domain or MIT-0, included
+in third_party/dr_libs). The download also carries Zig, CPython and Capstone, which build the game on your
+computer; every licence is in its licenses folder.
 Enter the Matrix and its files belong to their owners and are not part of this project.
